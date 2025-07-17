@@ -14,12 +14,14 @@ import {
 	Calendar,
 	Edit,
 	Globe,
+	ImageIcon,
 	Mail,
 	MapPin,
 	Phone,
 	Save,
 	Shield,
 	Star,
+	Upload,
 	User,
 	X,
 } from 'lucide-react';
@@ -27,10 +29,12 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
-// ✅ Import RTK Query hooks
+// ✅ Import RTK Query hooks (including new portfolio hooks)
 import {
+	useDeletePortfolioImageMutation,
 	useGetVendorProfileQuery,
 	useUpdateVendorProfileMutation,
+	useUploadPortfolioImagesMutation,
 } from '../store/api';
 
 const VendorDetail = () => {
@@ -61,7 +65,11 @@ const VendorDetail = () => {
 		budgetLevel: '',
 	});
 
-	// ✅ RTK Query hooks
+	// ✅ NEW: Portfolio management state
+	const [portfolioFiles, setPortfolioFiles] = useState([]);
+	const [portfolioPreview, setPortfolioPreview] = useState([]);
+
+	// ✅ RTK Query hooks (existing + new portfolio hooks)
 	const {
 		data: vendorData,
 		error: vendorError,
@@ -75,6 +83,12 @@ const VendorDetail = () => {
 
 	const [updateVendorProfile, { isLoading: isUpdating }] =
 		useUpdateVendorProfileMutation();
+
+	// ✅ NEW: Portfolio management hooks
+	const [uploadPortfolioImages, { isLoading: isUploadingPortfolio }] =
+		useUploadPortfolioImagesMutation();
+	const [deletePortfolioImage, { isLoading: isDeletingPortfolio }] =
+		useDeletePortfolioImageMutation();
 
 	// ✅ Extract vendor data
 	const vendor = vendorData?.data?.vendor;
@@ -141,17 +155,14 @@ const VendorDetail = () => {
 	const handleUpdateProfile = async () => {
 		try {
 			console.log('🔄 Starting profile update...', formData);
-
 			const result = await updateVendorProfile({
 				profileData: formData,
 				images: {},
 			}).unwrap();
-
 			console.log('✅ Profile updated:', result);
 
 			// ✅ Force manual refetch after successful update
 			await refetchVendor();
-
 			setIsEditing(false);
 			alert('Profile updated successfully!');
 		} catch (error) {
@@ -189,13 +200,115 @@ const VendorDetail = () => {
 		}
 	};
 
+	// ✅ NEW: Portfolio file selection handler
+	const handlePortfolioFileSelect = (e) => {
+		const files = Array.from(e.target.files);
+		setPortfolioFiles(files);
+
+		// Create preview URLs
+		const previewUrls = files.map((file) => ({
+			file,
+			url: URL.createObjectURL(file),
+			name: file.name,
+		}));
+		setPortfolioPreview(previewUrls);
+	};
+
+	// ✅ NEW: Portfolio upload handler
+	const handlePortfolioUpload = async () => {
+		if (portfolioFiles.length === 0) {
+			alert('Please select images to upload');
+			return;
+		}
+
+		try {
+			console.log('📤 Uploading portfolio images...', portfolioFiles);
+			const result = await uploadPortfolioImages({
+				images: portfolioFiles,
+			}).unwrap();
+
+			console.log('✅ Portfolio uploaded:', result);
+
+			// Clear selected files and preview
+			setPortfolioFiles([]);
+			setPortfolioPreview([]);
+
+			// Clear the file input
+			const fileInput = document.getElementById('portfolio-upload');
+			if (fileInput) fileInput.value = '';
+
+			// Refresh vendor data
+			await refetchVendor();
+			alert('Portfolio images uploaded successfully!');
+		} catch (error) {
+			console.error('❌ Portfolio upload error:', error);
+			alert('Failed to upload portfolio images. Please try again.');
+		}
+	};
+
+	// ✅ NEW: Portfolio delete handler
+	const handlePortfolioDelete = async (imageUrl) => {
+		if (!confirm('Are you sure you want to delete this portfolio image?')) {
+			return;
+		}
+
+		try {
+			console.log('🗑️ Deleting portfolio image:', imageUrl);
+			const result = await deletePortfolioImage({ imageUrl }).unwrap();
+
+			console.log('✅ Portfolio image deleted:', result);
+			await refetchVendor();
+			alert('Portfolio image deleted successfully!');
+		} catch (error) {
+			console.error('❌ Portfolio delete error:', error);
+			alert('Failed to delete portfolio image. Please try again.');
+		}
+	};
+
+	// ✅ NEW: Clear portfolio preview
+	const clearPortfolioPreview = () => {
+		setPortfolioFiles([]);
+		setPortfolioPreview([]);
+		const fileInput = document.getElementById('portfolio-upload');
+		if (fileInput) fileInput.value = '';
+	};
+
+	// ✅ Calculate profile completion percentage
+	const calculateProfileCompletion = (vendor) => {
+		if (!vendor) return 0;
+
+		const fields = [
+			vendor.name,
+			vendor.title,
+			vendor.email,
+			vendor.phone,
+			vendor.about,
+			vendor.professionType,
+			vendor.license,
+			vendor.location?.city,
+			vendor.location?.pincode,
+			vendor.categories?.length > 0,
+			vendor.projectTypes?.length > 0,
+			vendor.styles?.length > 0,
+			vendor.languages?.length > 0,
+			vendor.businessHighlights?.length > 0,
+			vendor.credentials?.length > 0,
+			vendor.budgetLevel,
+			vendor.images?.profileImage,
+			vendor.images?.coverImage,
+		];
+
+		const completedFields = fields.filter(Boolean).length;
+		return Math.round((completedFields / fields.length) * 100);
+	};
+
 	// ✅ Loading state
 	if (vendorLoading) {
 		return (
-			<div className="space-y-6">
-				<div className="text-center py-8">
-					<div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-					<p className="mt-4 text-gray-600">Loading vendor profile...</p>
+			<div className="flex items-center justify-center min-h-screen">
+				<div className="text-center">
+					<div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+					<p className="text-gray-600">Loading vendor profile...</p>
 				</div>
 			</div>
 		);
@@ -204,34 +317,33 @@ const VendorDetail = () => {
 	// ✅ Error state
 	if (vendorError) {
 		return (
-			<div className="space-y-6">
-				<div className="text-center py-8">
-					<p className="text-red-600">
-						Error loading vendor profile: {vendorError.message}
-					</p>
-					<Button onClick={() => refetchVendor()} className="mt-4">
-						Retry
-					</Button>
+			<div className="flex items-center justify-center min-h-screen">
+				<div className="text-center">
+					<div className="bg-red-50 border border-red-200 rounded-lg p-6 max-w-md mx-auto">
+						<h2 className="text-red-800 font-semibold mb-2">Error</h2>
+						<p className="text-red-600 mb-4">
+							Error loading vendor profile: {vendorError.message}
+						</p>
+						<Button onClick={() => window.location.reload()} variant="outline">
+							Retry
+						</Button>
+					</div>
 				</div>
 			</div>
 		);
 	}
 
-	// ✅ No vendor state
+	// ✅ No vendor data
 	if (!vendor) {
 		return (
-			<div className="space-y-6">
-				<div className="text-center py-12">
-					<User className="w-16 h-16 mx-auto text-gray-400 mb-4" />
-					<h2 className="text-xl font-semibold text-gray-900 mb-2">
-						Vendor Profile Not Found
-					</h2>
+			<div className="flex items-center justify-center min-h-screen">
+				<div className="text-center">
+					<h2 className="text-xl font-semibold mb-2">No Profile Found</h2>
 					<p className="text-gray-600 mb-4">
 						Unable to load your vendor profile.
 					</p>
-					<Button onClick={() => navigate('/vendor/dashboard')}>
-						<ArrowLeft className="w-4 h-4 mr-2" />
-						Back to Dashboard
+					<Button onClick={() => navigate('/dashboard')} variant="outline">
+						Go to Dashboard
 					</Button>
 				</div>
 			</div>
@@ -239,595 +351,617 @@ const VendorDetail = () => {
 	}
 
 	return (
-		<div className="space-y-6">
-			{/* Header */}
-			<div className="flex items-center justify-between">
-				<Button
-					variant="outline"
-					onClick={() => navigate('/vendor/dashboard')}
-					className="flex items-center space-x-2">
-					<ArrowLeft className="w-4 h-4" />
-					<span>Back to Dashboard</span>
-				</Button>
-				<div className="flex items-center space-x-2">
-					{isEditing ? (
-						<>
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={handleCancelEdit}
-								disabled={isUpdating}>
-								<X className="w-4 h-4 mr-2" />
-								Cancel
-							</Button>
-							<Button
-								size="sm"
-								onClick={handleUpdateProfile}
-								disabled={isUpdating}>
-								<Save className="w-4 h-4 mr-2" />
-								{isUpdating ? 'Saving...' : 'Save Changes'}
-							</Button>
-						</>
-					) : (
+		<div className="min-h-screen bg-gray-50">
+			<div className="max-w-6xl mx-auto px-4 py-8">
+				{/* Header */}
+				<div className="flex items-center justify-between mb-8">
+					<div className="flex items-center gap-4">
 						<Button
-							variant="outline"
+							variant="ghost"
 							size="sm"
-							onClick={() => setIsEditing(true)}>
-							<Edit className="w-4 h-4 mr-2" />
-							Edit Profile
+							onClick={() => navigate('/dashboard')}>
+							<ArrowLeft className="h-4 w-4 mr-2" />
+							Back to Dashboard
 						</Button>
-					)}
+						<h1 className="text-2xl font-bold">Vendor Profile</h1>
+					</div>
+					<div className="flex items-center gap-3">
+						<Badge variant="secondary">
+							{calculateProfileCompletion(vendor)}% Complete
+						</Badge>
+						{!isEditing ? (
+							<Button
+								onClick={() => setIsEditing(true)}
+								className="flex items-center gap-2">
+								<Edit className="h-4 w-4" />
+								Edit Profile
+							</Button>
+						) : (
+							<div className="flex gap-2">
+								<Button onClick={handleCancelEdit} variant="outline">
+									Cancel
+								</Button>
+								<Button
+									onClick={handleUpdateProfile}
+									disabled={isUpdating}
+									className="flex items-center gap-2">
+									<Save className="h-4 w-4" />
+									{isUpdating ? 'Saving...' : 'Save Changes'}
+								</Button>
+							</div>
+						)}
+					</div>
 				</div>
-			</div>
 
-			{/* Main Profile Tabs */}
-			<Tabs defaultValue="basic" className="space-y-4">
-				<TabsList className="grid w-full grid-cols-5">
-					<TabsTrigger value="basic">Basic Info</TabsTrigger>
-					<TabsTrigger value="professional">Professional</TabsTrigger>
-					<TabsTrigger value="business">Business</TabsTrigger>
-					<TabsTrigger value="specializations">Specializations</TabsTrigger>
-					<TabsTrigger value="verification">Verification</TabsTrigger>
-				</TabsList>
-
-				{/* Basic Information Tab */}
-				<TabsContent value="basic" className="space-y-4">
-					<Card>
-						<CardHeader>
-							<CardTitle className="flex items-center space-x-2">
-								<User className="w-5 h-5" />
-								<span>Basic Information</span>
-							</CardTitle>
-						</CardHeader>
-						<CardContent className="space-y-6">
-							{/* Profile Picture and Name */}
-							<div className="flex items-start space-x-6">
-								<Avatar className="w-24 h-24">
-									<img
-										src={
-											vendor.profileImageUrl ||
-											vendor.images?.profileImage ||
-											'/placeholder-avatar.jpg'
-										}
-										alt={vendor.name}
-										className="w-full h-full object-cover rounded-full"
-										onError={(e) => {
-											e.target.src = '/placeholder-avatar.jpg';
-										}}
-									/>
-								</Avatar>
-								<div className="flex-1 space-y-4">
-									<div className="flex items-center justify-between">
-										<div className="space-y-1">
-											{isEditing ? (
-												<Input
-													value={formData.name}
-													onChange={(e) =>
-														handleInputChange('name', e.target.value)
-													}
-													placeholder="Full Name"
-													className="text-2xl font-bold"
-												/>
-											) : (
-												<h1 className="text-2xl font-bold text-gray-900">
-													{vendor.name}
-												</h1>
-											)}
-											{isEditing ? (
-												<Input
-													value={formData.title}
-													onChange={(e) =>
-														handleInputChange('title', e.target.value)
-													}
-													placeholder="Professional Title"
-													className="text-lg"
-												/>
-											) : (
-												<p className="text-lg text-gray-600">{vendor.title}</p>
-											)}
-										</div>
-										<div className="flex flex-col space-y-2">
-											<Badge
-												variant={
-													vendor.status === 'active' ? 'default' : 'secondary'
-												}>
-												{vendor.status}
-											</Badge>
-											{vendor.isVerified && (
-												<Badge variant="outline" className="text-green-600">
-													<Shield className="w-3 h-3 mr-1" />
-													Verified
-												</Badge>
-											)}
-										</div>
+				{/* Profile Header Card */}
+				<Card className="mb-8">
+					<CardContent className="p-6">
+						<div className="flex items-start gap-6">
+							<Avatar className="h-24 w-24">
+								<img
+									src={vendor.images?.profileImage || '/default-avatar.png'}
+									alt={vendor.name}
+									className="object-cover"
+								/>
+							</Avatar>
+							<div className="flex-1">
+								<div className="flex items-center gap-3 mb-2">
+									<h1 className="text-2xl font-bold">{vendor.name}</h1>
+									{vendor.isVerified && (
+										<Badge
+											variant="default"
+											className="bg-green-100 text-green-800">
+											<Shield className="h-3 w-3 mr-1" />
+											Verified
+										</Badge>
+									)}
+								</div>
+								<p className="text-gray-600 mb-3">{vendor.title}</p>
+								<div className="flex flex-wrap gap-4 text-sm text-gray-500">
+									<div className="flex items-center gap-1">
+										<Mail className="h-4 w-4" />
+										{vendor.email}
 									</div>
+									<div className="flex items-center gap-1">
+										<Phone className="h-4 w-4" />
+										{vendor.phone}
+									</div>
+									<div className="flex items-center gap-1">
+										<MapPin className="h-4 w-4" />
+										{vendor.location?.city}, {vendor.location?.state}
+									</div>
+									<div className="flex items-center gap-1">
+										<Calendar className="h-4 w-4" />
+										Joined{' '}
+										{new Date(vendor.createdAt).toLocaleDateString('en-US', {
+											year: 'numeric',
+											month: 'long',
+											day: 'numeric',
+										})}
+									</div>
+								</div>
+							</div>
+						</div>
+					</CardContent>
+				</Card>
 
-									{/* About Section */}
+				{/* Status Alert */}
+				{vendor.status === 'rejected' && (
+					<Card className="mb-8 border-red-200 bg-red-50">
+						<CardContent className="p-6">
+							<div className="flex items-center gap-2 text-red-800">
+								<X className="h-5 w-5" />
+								<h3 className="font-semibold">Profile Rejected</h3>
+							</div>
+							<p className="text-red-700 mt-2">
+								Reason: {vendor.rejectionReason}
+							</p>
+						</CardContent>
+					</Card>
+				)}
+
+				{/* Main Content Tabs */}
+				<Tabs defaultValue="profile" className="space-y-6">
+					<TabsList className="grid w-full grid-cols-4">
+						<TabsTrigger value="profile">Profile</TabsTrigger>
+						<TabsTrigger value="business">Business</TabsTrigger>
+						<TabsTrigger value="portfolio">Portfolio</TabsTrigger>
+						<TabsTrigger value="settings">Settings</TabsTrigger>
+					</TabsList>
+
+					{/* Profile Tab */}
+					<TabsContent value="profile">
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+							<Card>
+								<CardHeader>
+									<CardTitle className="flex items-center gap-2">
+										<User className="h-5 w-5" />
+										Personal Information
+									</CardTitle>
+								</CardHeader>
+								<CardContent className="space-y-4">
 									<div>
-										<Label className="text-sm font-medium">About</Label>
+										<Label htmlFor="name">Full Name</Label>
+										{isEditing ? (
+											<Input
+												id="name"
+												value={formData.name}
+												onChange={(e) =>
+													handleInputChange('name', e.target.value)
+												}
+												placeholder="Enter your full name"
+											/>
+										) : (
+											<p className="text-gray-700 mt-1">{vendor.name}</p>
+										)}
+									</div>
+									<div>
+										<Label htmlFor="title">Professional Title</Label>
+										{isEditing ? (
+											<Input
+												id="title"
+												value={formData.title}
+												onChange={(e) =>
+													handleInputChange('title', e.target.value)
+												}
+												placeholder="e.g., Senior Interior Designer"
+											/>
+										) : (
+											<p className="text-gray-700 mt-1">{vendor.title}</p>
+										)}
+									</div>
+									<div>
+										<Label htmlFor="email">Email Address</Label>
+										{isEditing ? (
+											<Input
+												id="email"
+												type="email"
+												value={formData.email}
+												onChange={(e) =>
+													handleInputChange('email', e.target.value)
+												}
+												placeholder="Enter your email"
+											/>
+										) : (
+											<p className="text-gray-700 mt-1">{vendor.email}</p>
+										)}
+									</div>
+									<div>
+										<Label htmlFor="phone">Phone Number</Label>
+										{isEditing ? (
+											<Input
+												id="phone"
+												value={formData.phone}
+												onChange={(e) =>
+													handleInputChange('phone', e.target.value)
+												}
+												placeholder="Enter your phone number"
+											/>
+										) : (
+											<p className="text-gray-700 mt-1">{vendor.phone}</p>
+										)}
+									</div>
+									<div>
+										<Label htmlFor="about">About Me</Label>
 										{isEditing ? (
 											<Textarea
+												id="about"
 												value={formData.about}
 												onChange={(e) =>
 													handleInputChange('about', e.target.value)
 												}
-												placeholder="Tell us about yourself and your work..."
+												placeholder="Tell us about yourself and your experience"
 												rows={4}
-												className="mt-1"
 											/>
 										) : (
-											<p className="text-gray-600 mt-1">
-												{vendor.about || 'No description provided.'}
-											</p>
+											<p className="text-gray-700 mt-1">{vendor.about}</p>
 										)}
 									</div>
-								</div>
-							</div>
+								</CardContent>
+							</Card>
 
-							{/* Contact Information */}
-							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-								<div>
-									<Label className="flex items-center space-x-2">
-										<Mail className="w-4 h-4" />
-										<span>Email</span>
-									</Label>
-									{isEditing ? (
-										<Input
-											value={formData.email}
-											onChange={(e) =>
-												handleInputChange('email', e.target.value)
-											}
-											placeholder="Email Address"
-											type="email"
-											className="mt-1"
-										/>
-									) : (
-										<p className="text-gray-600 mt-1">{vendor.email}</p>
-									)}
-								</div>
-								<div>
-									<Label className="flex items-center space-x-2">
-										<Phone className="w-4 h-4" />
-										<span>Phone</span>
-									</Label>
-									{isEditing ? (
-										<Input
-											value={formData.phone}
-											onChange={(e) =>
-												handleInputChange('phone', e.target.value)
-											}
-											placeholder="Phone Number"
-											className="mt-1"
-										/>
-									) : (
-										<p className="text-gray-600 mt-1">{vendor.phone}</p>
-									)}
-								</div>
-							</div>
-
-							{/* Location Information */}
-							<div>
-								<Label className="flex items-center space-x-2 mb-3">
-									<MapPin className="w-4 h-4" />
-									<span>Location</span>
-								</Label>
-								<div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+							<Card>
+								<CardHeader>
+									<CardTitle className="flex items-center gap-2">
+										<MapPin className="h-5 w-5" />
+										Location & Contact
+									</CardTitle>
+								</CardHeader>
+								<CardContent className="space-y-4">
 									<div>
-										<Label className="text-sm">City</Label>
+										<Label htmlFor="city">City</Label>
 										{isEditing ? (
 											<Input
+												id="city"
 												value={formData.location.city}
 												onChange={(e) =>
 													handleInputChange('location.city', e.target.value)
 												}
-												placeholder="City"
-												className="mt-1"
+												placeholder="Enter your city"
 											/>
 										) : (
-											<p className="text-gray-600 mt-1">
+											<p className="text-gray-700 mt-1">
 												{vendor.location?.city || 'Not specified'}
 											</p>
 										)}
 									</div>
 									<div>
-										<Label className="text-sm">State</Label>
+										<Label htmlFor="state">State</Label>
 										{isEditing ? (
 											<Input
+												id="state"
 												value={formData.location.state}
 												onChange={(e) =>
 													handleInputChange('location.state', e.target.value)
 												}
-												placeholder="State"
-												className="mt-1"
+												placeholder="Enter your state"
 											/>
 										) : (
-											<p className="text-gray-600 mt-1">
+											<p className="text-gray-700 mt-1">
 												{vendor.location?.state || 'Not specified'}
 											</p>
 										)}
 									</div>
 									<div>
-										<Label className="text-sm">Pincode</Label>
+										<Label htmlFor="pincode">Pincode</Label>
 										{isEditing ? (
 											<Input
+												id="pincode"
 												value={formData.location.pincode}
 												onChange={(e) =>
 													handleInputChange('location.pincode', e.target.value)
 												}
-												placeholder="Pincode"
-												className="mt-1"
+												placeholder="Enter your pincode"
 											/>
 										) : (
-											<p className="text-gray-600 mt-1">
+											<p className="text-gray-700 mt-1">
 												{vendor.location?.pincode || 'Not specified'}
 											</p>
 										)}
 									</div>
-								</div>
-							</div>
-
-							{/* Member Since */}
-							<div>
-								<Label className="flex items-center space-x-2">
-									<Calendar className="w-4 h-4" />
-									<span>Member Since</span>
-								</Label>
-								<p className="text-gray-600 mt-1">
-									{new Date(vendor.createdAt).toLocaleDateString('en-US', {
-										year: 'numeric',
-										month: 'long',
-										day: 'numeric',
-									})}
-								</p>
-							</div>
-						</CardContent>
-					</Card>
-				</TabsContent>
-
-				{/* Professional Information Tab */}
-				<TabsContent value="professional" className="space-y-4">
-					<Card>
-						<CardHeader>
-							<CardTitle className="flex items-center space-x-2">
-								<Briefcase className="w-5 h-5" />
-								<span>Professional Details</span>
-							</CardTitle>
-						</CardHeader>
-						<CardContent className="space-y-4">
-							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-								<div>
-									<Label>Profession Type</Label>
-									{isEditing ? (
-										<select
-											value={formData.professionType}
-											onChange={(e) =>
-												handleInputChange('professionType', e.target.value)
-											}
-											className="w-full p-2 border border-gray-300 rounded-md mt-1">
-											<option value="">Select Profession</option>
-											<option value="Interior Designer">
-												Interior Designer
-											</option>
-											<option value="Architect">Architect</option>
-											<option value="Contractor">Contractor</option>
-											<option value="Furniture Dealer">Furniture Dealer</option>
-											<option value="Decorator">Decorator</option>
-											<option value="Home Stylist">Home Stylist</option>
-											<option value="Space Planner">Space Planner</option>
-										</select>
-									) : (
-										<p className="text-gray-600 mt-1">
-											{vendor.professionType || 'Not specified'}
+									<div>
+										<Label>Member Since</Label>
+										<p className="text-gray-700 mt-1">
+											{new Date(vendor.createdAt).toLocaleDateString('en-US', {
+												year: 'numeric',
+												month: 'long',
+												day: 'numeric',
+											})}
 										</p>
-									)}
-								</div>
-								<div>
-									<Label>Budget Level</Label>
-									{isEditing ? (
-										<select
-											value={formData.budgetLevel}
-											onChange={(e) =>
-												handleInputChange('budgetLevel', e.target.value)
-											}
-											className="w-full p-2 border border-gray-300 rounded-md mt-1">
-											<option value="">Select Budget Level</option>
-											<option value="Low">Low</option>
-											<option value="Medium">Medium</option>
-											<option value="High">High</option>
-										</select>
-									) : (
-										<p className="text-gray-600 mt-1">
-											{vendor.budgetLevel || 'Not specified'}
-										</p>
-									)}
-								</div>
-							</div>
-
-							<div>
-								<Label>License Information</Label>
-								{isEditing ? (
-									<Input
-										value={formData.license}
-										onChange={(e) =>
-											handleInputChange('license', e.target.value)
-										}
-										placeholder="License Number or Details"
-										className="mt-1"
-									/>
-								) : (
-									<p className="text-gray-600 mt-1">
-										{vendor.license || 'Not provided'}
-									</p>
-								)}
-							</div>
-
-							<div>
-								<Label>Rating & Reviews</Label>
-								<div className="flex items-center space-x-4 mt-1">
-									<div className="flex items-center space-x-1">
-										<Star className="w-5 h-5 text-yellow-400 fill-current" />
-										<span className="text-lg font-semibold">
-											{vendor.rating || 0}/5
-										</span>
 									</div>
-									<span className="text-gray-600">
-										({vendor.reviewCount || 0} reviews)
-									</span>
-								</div>
-							</div>
-						</CardContent>
-					</Card>
-				</TabsContent>
+								</CardContent>
+							</Card>
+						</div>
+					</TabsContent>
 
-				{/* Business Information Tab */}
-				<TabsContent value="business" className="space-y-4">
-					<Card>
-						<CardHeader>
-							<CardTitle className="flex items-center space-x-2">
-								<Globe className="w-5 h-5" />
-								<span>Business Information</span>
-							</CardTitle>
-						</CardHeader>
-						<CardContent className="space-y-4">
-							{/* Categories */}
-							<div>
-								<Label>Categories</Label>
-								{isEditing ? (
-									<Textarea
-										value={formData.categories.join(', ')}
-										onChange={(e) =>
-											handleArrayFieldChange('categories', e.target.value)
-										}
-										placeholder="Living Room, Bedroom, Kitchen (comma-separated)"
-										rows={2}
-										className="mt-1"
-									/>
-								) : (
-									<div className="flex flex-wrap gap-2 mt-1">
-										{vendor.categories && vendor.categories.length > 0 ? (
-											vendor.categories.map((category, index) => (
-												<Badge key={index} variant="secondary">
-													{category}
-												</Badge>
-											))
+					{/* Business Tab */}
+					<TabsContent value="business">
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+							<Card>
+								<CardHeader>
+									<CardTitle className="flex items-center gap-2">
+										<Briefcase className="h-5 w-5" />
+										Professional Details
+									</CardTitle>
+								</CardHeader>
+								<CardContent className="space-y-4">
+									<div>
+										<Label htmlFor="professionType">Profession Type</Label>
+										{isEditing ? (
+											<Input
+												id="professionType"
+												value={formData.professionType}
+												onChange={(e) =>
+													handleInputChange('professionType', e.target.value)
+												}
+												placeholder="e.g., Interior Designer, Architect"
+											/>
 										) : (
-											<p className="text-gray-500">No categories added</p>
-										)}
-									</div>
-								)}
-							</div>
-
-							{/* Business Highlights */}
-							<div>
-								<Label>Business Highlights</Label>
-								{isEditing ? (
-									<Textarea
-										value={formData.businessHighlights.join(', ')}
-										onChange={(e) =>
-											handleArrayFieldChange(
-												'businessHighlights',
-												e.target.value
-											)
-										}
-										placeholder="10+ years experience, Award-winning designs (comma-separated)"
-										rows={2}
-										className="mt-1"
-									/>
-								) : (
-									<div className="flex flex-wrap gap-2 mt-1">
-										{vendor.businessHighlights &&
-										vendor.businessHighlights.length > 0 ? (
-											vendor.businessHighlights.map((highlight, index) => (
-												<Badge key={index} variant="outline">
-													{highlight}
-												</Badge>
-											))
-										) : (
-											<p className="text-gray-500">No highlights added</p>
-										)}
-									</div>
-								)}
-							</div>
-
-							{/* Languages */}
-							<div>
-								<Label>Languages Spoken</Label>
-								{isEditing ? (
-									<Input
-										value={formData.languages.join(', ')}
-										onChange={(e) =>
-											handleArrayFieldChange('languages', e.target.value)
-										}
-										placeholder="English, Hindi, Tamil (comma-separated)"
-										className="mt-1"
-									/>
-								) : (
-									<div className="flex flex-wrap gap-2 mt-1">
-										{vendor.languages && vendor.languages.length > 0 ? (
-											vendor.languages.map((language, index) => (
-												<Badge key={index} variant="secondary">
-													{language}
-												</Badge>
-											))
-										) : (
-											<p className="text-gray-500">No languages specified</p>
-										)}
-									</div>
-								)}
-							</div>
-						</CardContent>
-					</Card>
-				</TabsContent>
-
-				{/* Specializations Tab */}
-				<TabsContent value="specializations" className="space-y-4">
-					<Card>
-						<CardHeader>
-							<CardTitle className="flex items-center space-x-2">
-								<Star className="w-5 h-5" />
-								<span>Specializations</span>
-							</CardTitle>
-						</CardHeader>
-						<CardContent className="space-y-4">
-							{/* Project Types */}
-							<div>
-								<Label>Project Types</Label>
-								{isEditing ? (
-									<Input
-										value={formData.projectTypes.join(', ')}
-										onChange={(e) =>
-											handleArrayFieldChange('projectTypes', e.target.value)
-										}
-										placeholder="Residential, Commercial, Industrial (comma-separated)"
-										className="mt-1"
-									/>
-								) : (
-									<div className="flex flex-wrap gap-2 mt-1">
-										{vendor.projectTypes && vendor.projectTypes.length > 0 ? (
-											vendor.projectTypes.map((type, index) => (
-												<Badge key={index} variant="secondary">
-													{type}
-												</Badge>
-											))
-										) : (
-											<p className="text-gray-500">
-												No project types specified
+											<p className="text-gray-700 mt-1">
+												{vendor.professionType || 'Not specified'}
 											</p>
 										)}
 									</div>
-								)}
-							</div>
-
-							{/* Design Styles */}
-							<div>
-								<Label>Design Styles</Label>
-								{isEditing ? (
-									<Input
-										value={formData.styles.join(', ')}
-										onChange={(e) =>
-											handleArrayFieldChange('styles', e.target.value)
-										}
-										placeholder="Modern, Traditional, Contemporary (comma-separated)"
-										className="mt-1"
-									/>
-								) : (
-									<div className="flex flex-wrap gap-2 mt-1">
-										{vendor.styles && vendor.styles.length > 0 ? (
-											vendor.styles.map((style, index) => (
-												<Badge key={index} variant="outline">
-													{style}
-												</Badge>
-											))
+									<div>
+										<Label htmlFor="budgetLevel">Budget Level</Label>
+										{isEditing ? (
+											<select
+												id="budgetLevel"
+												value={formData.budgetLevel}
+												onChange={(e) =>
+													handleInputChange('budgetLevel', e.target.value)
+												}
+												className="w-full p-2 border border-gray-300 rounded-md">
+												<option value="">Select budget level</option>
+												<option value="Low">Low (₹10,000 - ₹50,000)</option>
+												<option value="Medium">
+													Medium (₹50,000 - ₹2,00,000)
+												</option>
+												<option value="High">High (₹2,00,000+)</option>
+											</select>
 										) : (
-											<p className="text-gray-500">No styles specified</p>
+											<p className="text-gray-700 mt-1">
+												{vendor.budgetLevel || 'Not specified'}
+											</p>
 										)}
 									</div>
-								)}
-							</div>
-
-							{/* Credentials */}
-							<div>
-								<Label>Professional Credentials</Label>
-								{isEditing ? (
-									<Input
-										value={formData.credentials.join(', ')}
-										onChange={(e) =>
-											handleArrayFieldChange('credentials', e.target.value)
-										}
-										placeholder="B.Arch, NCIDQ, IIDA (comma-separated)"
-										className="mt-1"
-									/>
-								) : (
-									<div className="flex flex-wrap gap-2 mt-1">
-										{vendor.credentials && vendor.credentials.length > 0 ? (
-											vendor.credentials.map((credential, index) => (
-												<Badge key={index} variant="outline">
-													{credential}
-												</Badge>
-											))
+									<div>
+										<Label htmlFor="license">License Number</Label>
+										{isEditing ? (
+											<Input
+												id="license"
+												value={formData.license}
+												onChange={(e) =>
+													handleInputChange('license', e.target.value)
+												}
+												placeholder="Enter your license number"
+											/>
 										) : (
-											<p className="text-gray-500">No credentials listed</p>
+											<p className="text-gray-700 mt-1">
+												{vendor.license || 'Not provided'}
+											</p>
 										)}
 									</div>
-								)}
-							</div>
-						</CardContent>
-					</Card>
-				</TabsContent>
+								</CardContent>
+							</Card>
 
-				{/* Verification Tab */}
-				<TabsContent value="verification" className="space-y-4">
-					<Card>
-						<CardHeader>
-							<CardTitle className="flex items-center space-x-2">
-								<Award className="w-5 h-5" />
-								<span>Verification Status</span>
-							</CardTitle>
-						</CardHeader>
-						<CardContent className="space-y-4">
-							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-								<div className="p-4 border rounded-lg">
-									<div className="flex items-center space-x-2 mb-2">
-										<Shield
-											className={`w-5 h-5 ${
-												vendor.isVerified ? 'text-green-600' : 'text-gray-400'
-											}`}
-										/>
-										<span className="font-medium">Verification Status</span>
+							<Card>
+								<CardHeader>
+									<CardTitle className="flex items-center gap-2">
+										<Award className="h-5 w-5" />
+										Skills & Expertise
+									</CardTitle>
+								</CardHeader>
+								<CardContent className="space-y-4">
+									<div>
+										<Label htmlFor="languages">Languages</Label>
+										{isEditing ? (
+											<Input
+												id="languages"
+												value={formData.languages.join(', ')}
+												onChange={(e) =>
+													handleArrayFieldChange('languages', e.target.value)
+												}
+												placeholder="e.g., English, Hindi, Spanish"
+											/>
+										) : (
+											<div className="flex flex-wrap gap-2 mt-1">
+												{vendor.languages?.length > 0 ? (
+													vendor.languages.map((lang, index) => (
+														<Badge key={index} variant="secondary">
+															{lang}
+														</Badge>
+													))
+												) : (
+													<p className="text-gray-500">
+														No languages specified
+													</p>
+												)}
+											</div>
+										)}
 									</div>
-									<Badge
-										variant={vendor.isVerified ? 'default' : 'secondary'}
-										className={
-											vendor.isVerified ? 'bg-green-600' : 'bg-gray-400'
-										}>
-										{vendor.isVerified ? 'Verified' : 'Pending Verification'}
-									</Badge>
+									<div>
+										<Label htmlFor="projectTypes">Project Types</Label>
+										{isEditing ? (
+											<Input
+												id="projectTypes"
+												value={formData.projectTypes.join(', ')}
+												onChange={(e) =>
+													handleArrayFieldChange('projectTypes', e.target.value)
+												}
+												placeholder="e.g., Residential, Commercial, Office"
+											/>
+										) : (
+											<div className="flex flex-wrap gap-2 mt-1">
+												{vendor.projectTypes?.length > 0 ? (
+													vendor.projectTypes.map((type, index) => (
+														<Badge key={index} variant="secondary">
+															{type}
+														</Badge>
+													))
+												) : (
+													<p className="text-gray-500">
+														No project types specified
+													</p>
+												)}
+											</div>
+										)}
+									</div>
+									<div>
+										<Label htmlFor="styles">Design Styles</Label>
+										{isEditing ? (
+											<Input
+												id="styles"
+												value={formData.styles.join(', ')}
+												onChange={(e) =>
+													handleArrayFieldChange('styles', e.target.value)
+												}
+												placeholder="e.g., Modern, Traditional, Minimalist"
+											/>
+										) : (
+											<div className="flex flex-wrap gap-2 mt-1">
+												{vendor.styles?.length > 0 ? (
+													vendor.styles.map((style, index) => (
+														<Badge key={index} variant="secondary">
+															{style}
+														</Badge>
+													))
+												) : (
+													<p className="text-gray-500">No styles specified</p>
+												)}
+											</div>
+										)}
+									</div>
+									<div>
+										<Label htmlFor="credentials">Credentials</Label>
+										{isEditing ? (
+											<Input
+												id="credentials"
+												value={formData.credentials.join(', ')}
+												onChange={(e) =>
+													handleArrayFieldChange('credentials', e.target.value)
+												}
+												placeholder="e.g., Certified Interior Designer, Bachelor's in Architecture"
+											/>
+										) : (
+											<div className="flex flex-wrap gap-2 mt-1">
+												{vendor.credentials?.length > 0 ? (
+													vendor.credentials.map((credential, index) => (
+														<Badge key={index} variant="secondary">
+															{credential}
+														</Badge>
+													))
+												) : (
+													<p className="text-gray-500">No credentials listed</p>
+												)}
+											</div>
+										)}
+									</div>
+								</CardContent>
+							</Card>
+						</div>
+					</TabsContent>
+
+					{/* ✅ NEW: Portfolio Tab */}
+					<TabsContent value="portfolio">
+						<Card>
+							<CardHeader>
+								<CardTitle className="flex items-center gap-2">
+									<Briefcase className="h-5 w-5" />
+									Portfolio Images
+								</CardTitle>
+							</CardHeader>
+							<CardContent>
+								{/* Upload Section */}
+								<div className="mb-6">
+									<Label
+										htmlFor="portfolio-upload"
+										className="text-base font-medium">
+										Upload Portfolio Images
+									</Label>
+									<Input
+										id="portfolio-upload"
+										type="file"
+										accept="image/*"
+										multiple
+										onChange={handlePortfolioFileSelect}
+										disabled={isUploadingPortfolio}
+										className="mt-2"
+									/>
+									<p className="text-sm text-gray-500 mt-1">
+										Select multiple images (max 10). Supported formats: JPG,
+										PNG, WEBP
+									</p>
+
+									{/* Preview Selected Images */}
+									{portfolioPreview.length > 0 && (
+										<div className="mt-4">
+											<div className="flex items-center justify-between mb-3">
+												<p className="text-sm font-medium">
+													{portfolioPreview.length} image(s) selected
+												</p>
+												<Button
+													onClick={clearPortfolioPreview}
+													variant="outline"
+													size="sm">
+													Clear Selection
+												</Button>
+											</div>
+
+											<div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+												{portfolioPreview.map((preview, index) => (
+													<div key={index} className="relative">
+														<img
+															src={preview.url}
+															alt={`Preview ${index + 1}`}
+															className="w-full h-24 object-cover rounded-lg border"
+														/>
+														<p className="text-xs text-gray-500 mt-1 truncate">
+															{preview.name}
+														</p>
+													</div>
+												))}
+											</div>
+
+											<Button
+												onClick={handlePortfolioUpload}
+												disabled={isUploadingPortfolio}
+												className="w-full">
+												{isUploadingPortfolio ? (
+													<>
+														<Upload className="h-4 w-4 mr-2 animate-spin" />
+														Uploading...
+													</>
+												) : (
+													<>
+														<Upload className="h-4 w-4 mr-2" />
+														Upload Portfolio Images
+													</>
+												)}
+											</Button>
+										</div>
+									)}
 								</div>
 
-								<div className="p-4 border rounded-lg">
-									<div className="flex items-center space-x-2 mb-2">
-										<Briefcase className="w-5 h-5 text-blue-600" />
-										<span className="font-medium">Account Status</span>
+								{/* Portfolio Gallery */}
+								<div className="space-y-4">
+									<h3 className="text-lg font-medium">Current Portfolio</h3>
+
+									{vendor?.images?.portfolio?.length > 0 ? (
+										<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+											{vendor.images.portfolio.map((imageUrl, index) => (
+												<div key={index} className="relative group">
+													<img
+														src={imageUrl}
+														alt={`Portfolio ${index + 1}`}
+														className="w-full h-48 object-cover rounded-lg border shadow-sm hover:shadow-md transition-shadow"
+													/>
+													<div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all duration-200 rounded-lg flex items-center justify-center">
+														<Button
+															onClick={() => handlePortfolioDelete(imageUrl)}
+															disabled={isDeletingPortfolio}
+															variant="destructive"
+															size="sm"
+															className="opacity-0 group-hover:opacity-100 transition-opacity">
+															<X className="h-4 w-4" />
+														</Button>
+													</div>
+												</div>
+											))}
+										</div>
+									) : (
+										<div className="text-center py-12 border-2 border-dashed border-gray-300 rounded-lg">
+											<ImageIcon className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+											<p className="text-gray-500 text-lg mb-2">
+												No portfolio images uploaded yet
+											</p>
+											<p className="text-sm text-gray-400">
+												Upload images to showcase your work and attract more
+												clients!
+											</p>
+										</div>
+									)}
+								</div>
+							</CardContent>
+						</Card>
+					</TabsContent>
+
+					{/* Settings Tab */}
+					<TabsContent value="settings">
+						<Card>
+							<CardHeader>
+								<CardTitle className="flex items-center gap-2">
+									<Shield className="h-5 w-5" />
+									Profile Settings
+								</CardTitle>
+							</CardHeader>
+							<CardContent className="space-y-4">
+								<div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+									<div>
+										<h3 className="font-medium">Profile Status</h3>
+										<p className="text-sm text-gray-600">
+											Your profile is currently {vendor.status}
+										</p>
 									</div>
 									<Badge
 										variant={
@@ -836,58 +970,49 @@ const VendorDetail = () => {
 										{vendor.status}
 									</Badge>
 								</div>
-							</div>
 
-							<div>
-								<Label>Profile Completion</Label>
-								<div className="mt-2">
-									<div className="w-full bg-gray-200 rounded-full h-2">
-										<div
-											className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-											style={{
-												width: `${calculateProfileCompletion(vendor)}%`,
-											}}></div>
+								<div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+									<div>
+										<h3 className="font-medium">Profile Completion</h3>
+										<p className="text-sm text-gray-600">
+											{calculateProfileCompletion(vendor)}% complete
+										</p>
 									</div>
-									<p className="text-sm text-gray-600 mt-1">
-										{calculateProfileCompletion(vendor)}% complete
-									</p>
+									<div className="text-right">
+										<div className="text-2xl font-bold text-blue-600">
+											{calculateProfileCompletion(vendor)}%
+										</div>
+										<div className="text-xs text-gray-500">Complete</div>
+									</div>
 								</div>
-							</div>
 
-							{vendor.rejectionReason && (
-								<div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-									<Label className="text-red-800">Rejection Reason</Label>
-									<p className="text-red-600 mt-1">{vendor.rejectionReason}</p>
+								<div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+									<div>
+										<h3 className="font-medium">Verification Status</h3>
+										<p className="text-sm text-gray-600">
+											{vendor.isVerified ? 'Verified' : 'Not verified'}
+										</p>
+									</div>
+									<Badge variant={vendor.isVerified ? 'default' : 'secondary'}>
+										{vendor.isVerified ? 'Verified' : 'Pending'}
+									</Badge>
 								</div>
-							)}
-						</CardContent>
-					</Card>
-				</TabsContent>
-			</Tabs>
+
+								{vendor.rejectionReason && (
+									<div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+										<h3 className="font-medium text-red-800 mb-2">
+											Rejection Reason
+										</h3>
+										<p className="text-red-700">{vendor.rejectionReason}</p>
+									</div>
+								)}
+							</CardContent>
+						</Card>
+					</TabsContent>
+				</Tabs>
+			</div>
 		</div>
 	);
-};
-
-// ✅ Helper function to calculate profile completion
-const calculateProfileCompletion = (vendor) => {
-	if (!vendor) return 0;
-
-	const fields = [
-		vendor.name,
-		vendor.title,
-		vendor.email,
-		vendor.phone,
-		vendor.about,
-		vendor.professionType,
-		vendor.license,
-		vendor.location?.city,
-		vendor.location?.state,
-		vendor.categories?.length > 0,
-		vendor.businessHighlights?.length > 0,
-	];
-
-	const completedFields = fields.filter(Boolean).length;
-	return Math.round((completedFields / fields.length) * 100);
 };
 
 export default VendorDetail;
