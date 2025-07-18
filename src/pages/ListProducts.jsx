@@ -596,6 +596,10 @@ const ListProducts = () => {
 			skip: !isAuthenticated,
 		}
 	);
+	const categories = useMemo(
+		() => categoriesData?.data || [],
+		[categoriesData]
+	);
 
 	const [deleteProduct] = useDeleteProductMutation();
 	const [toggleProductStatus] = useToggleProductStatusMutation();
@@ -607,17 +611,24 @@ const ListProducts = () => {
 		if (!isSuccess || !productsData?.data?.products) {
 			return [];
 		}
-		return productsData.data.products.map((product) => ({
-			...product,
-			imageUrl: product.imageUrl || null,
-			galleryUrls: product.galleryUrls || [],
-		}));
-	}, [isSuccess, productsData]);
+		const platformCategories = categories.filter(
+			(category) => category.categoryType === 'platform'
+		);
 
-	const categories = useMemo(
-		() => categoriesData?.data || [],
-		[categoriesData]
-	);
+		// Extract platform category titles
+		const platformCategoryTitles = platformCategories.map(
+			(category) => category.title
+		);
+		return productsData.data.products
+			.filter((product) => {
+				return platformCategoryTitles.includes(product.category);
+			})
+			.map((product) => ({
+				...product,
+				imageUrl: product.imageUrl || null,
+				galleryUrls: product.galleryUrls || [],
+			}));
+	}, [isSuccess, productsData, categories]);
 
 	// Local state
 	const [searchQuery, setSearchQuery] = useState('');
@@ -809,6 +820,7 @@ const ListProducts = () => {
 			await updateProduct({
 				id: productId,
 				productData: updateData,
+				images: {},
 			}).unwrap();
 
 			addNotification({
@@ -944,7 +956,6 @@ const ListProducts = () => {
 					<p className="text-sm font-medium">{notification.message}</p>
 				</div>
 			)}
-
 			{/* Page Header */}
 			<div className="flex items-center justify-between">
 				<div>
@@ -974,7 +985,6 @@ const ListProducts = () => {
 					</Button>
 				</div>
 			</div>
-
 			{/* Stats Cards */}
 			<div className="grid grid-cols-1 md:grid-cols-5 gap-4">
 				<Card>
@@ -988,7 +998,7 @@ const ListProducts = () => {
 						</div>
 					</CardContent>
 				</Card>
-				<Card>
+				{/* <Card>
 					<CardContent className="p-4">
 						<div className="flex items-center justify-between">
 							<div>
@@ -1000,7 +1010,7 @@ const ListProducts = () => {
 							<ToggleRight className="w-8 h-8 text-green-600" />
 						</div>
 					</CardContent>
-				</Card>
+				</Card> */}
 				<Card>
 					<CardContent className="p-4">
 						<div className="flex items-center justify-between">
@@ -1012,7 +1022,7 @@ const ListProducts = () => {
 						</div>
 					</CardContent>
 				</Card>
-				<Card>
+				{/* <Card>
 					<CardContent className="p-4">
 						<div className="flex items-center justify-between">
 							<div>
@@ -1022,9 +1032,8 @@ const ListProducts = () => {
 							<Star className="w-8 h-8 text-yellow-600" />
 						</div>
 					</CardContent>
-				</Card>
+				</Card> */}
 			</div>
-
 			{/* Bulk Actions */}
 			{selectedProducts.length > 0 && (
 				<Card className="border-blue-200 bg-blue-50">
@@ -1054,9 +1063,8 @@ const ListProducts = () => {
 					</CardContent>
 				</Card>
 			)}
-
 			{/* Search and Filters */}
-			<div className="flex items-center justify-between space-x-4">
+			<div className="flex items-center justify-between space-x-4  w-[70%]">
 				<div className="relative flex-1">
 					<Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
 					<Input
@@ -1067,7 +1075,7 @@ const ListProducts = () => {
 						onChange={(e) => setSearchQuery(e.target.value)}
 					/>
 				</div>
-				<div className="flex items-center space-x-2">
+				{/* <div className="flex items-center space-x-2">
 					<select
 						value={statusFilter}
 						onChange={(e) => setStatusFilter(e.target.value)}
@@ -1089,18 +1097,10 @@ const ListProducts = () => {
 						<option value="rating">Rating</option>
 						<option value="views">Views</option>
 					</select>
-				</div>
+				</div> */}
 			</div>
-
 			{/* Products Content */}
 			<Tabs value={selectedTab} onValueChange={setSelectedTab}>
-				<TabsList>
-					<TabsTrigger value="all">All Products</TabsTrigger>
-					<TabsTrigger value="active">Active</TabsTrigger>
-					<TabsTrigger value="inactive">Inactive</TabsTrigger>
-					<TabsTrigger value="draft">Draft</TabsTrigger>
-				</TabsList>
-
 				<TabsContent value={selectedTab} className="space-y-4">
 					{sortedProducts.length === 0 ? (
 						<div className="text-center py-12">
@@ -1293,15 +1293,13 @@ const ListProducts = () => {
 					)}
 				</TabsContent>
 			</Tabs>
-
-			{/* Modals */}
+			=
 			{viewProduct && (
 				<ProductViewModal
 					product={viewProduct}
 					onClose={() => setViewProduct(null)}
 				/>
 			)}
-
 			{editProduct && (
 				<ProductEditModal
 					product={editProduct}

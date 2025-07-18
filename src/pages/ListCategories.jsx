@@ -38,10 +38,8 @@ import React, { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import {
-	useDeleteVendorCategoryMutation,
 	useGetVendorAvailableCategoriesQuery,
 	useGetVendorProfileQuery,
-	useGetVendorSelectedCategoriesQuery,
 } from '../store/api';
 
 const ListCategories = () => {
@@ -49,10 +47,9 @@ const ListCategories = () => {
 	const { isAuthenticated } = useSelector((state) => state.auth);
 
 	// RTK Query hooks for data fetching
-	const { data: vendorData, isLoading: vendorLoading } =
-		useGetVendorProfileQuery(undefined, {
-			skip: !isAuthenticated,
-		});
+	const { isLoading: vendorLoading } = useGetVendorProfileQuery(undefined, {
+		skip: !isAuthenticated,
+	});
 
 	const {
 		data: availableCategoriesData,
@@ -62,62 +59,77 @@ const ListCategories = () => {
 		skip: !isAuthenticated,
 	});
 
-	const {
-		data: selectedCategoriesData,
-		isLoading: selectedLoading,
-		refetch: refetchSelected,
-	} = useGetVendorSelectedCategoriesQuery(undefined, {
-		skip: !isAuthenticated,
-	});
+	// ✅ COMMENTED OUT: Not needed for platform-only approach
+	// const {
+	// 	data: selectedCategoriesData,
+	// 	isLoading: selectedLoading,
+	// 	refetch: refetchSelected,
+	// } = useGetVendorSelectedCategoriesQuery(undefined, {
+	// 	skip: !isAuthenticated,
+	// });
 
 	// RTK Query mutations
-	const [deleteVendorCategory, { isLoading: deletingCategory }] =
-		useDeleteVendorCategoryMutation();
+	// const [deleteVendorCategory, { isLoading: deletingCategory }] =
+	// 	useDeleteVendorCategoryMutation();
 
-	// Process data from API responses
-	const vendor = useMemo(() => vendorData?.data?.vendor, [vendorData]);
+	// // Process data from API responses
+	// const vendor = useMemo(() => vendorData?.data?.vendor, [vendorData]);
 
-	const { platformCategories, vendorCategories } = useMemo(() => {
+	const { platformCategories } = useMemo(() => {
 		const available = availableCategoriesData?.data || [];
 		return {
 			platformCategories: available.filter((cat) => cat.source === 'platform'),
-			vendorCategories: available.filter((cat) => cat.source === 'vendor'),
+			// ✅ COMMENTED OUT: Not needed for platform-only approach
+			// vendorCategories: available.filter((cat) => cat.source === 'vendor'),
 		};
 	}, [availableCategoriesData]);
 
-	const selectedCategories = useMemo(() => {
-		return selectedCategoriesData?.data || vendor?.categories || [];
-	}, [selectedCategoriesData, vendor]);
+	// ✅ COMMENTED OUT: Not needed for platform-only approach
+	// const selectedCategories = useMemo(() => {
+	// 	return selectedCategoriesData?.data || vendor?.categories || [];
+	// }, [selectedCategoriesData, vendor]);
 
-	// Get only vendor's registered categories (selected platform + custom)
+	// ✅ MODIFIED: Show ALL platform categories instead of just registered ones
 	const vendorRegisteredCategories = useMemo(() => {
-		// Selected platform categories
-		const selectedPlatformCategories = platformCategories
-			.filter((cat) => selectedCategories.includes(cat.title))
-			.map((cat) => ({
-				...cat,
-				registrationType: 'selected',
-				isEditable: false,
-				isDeletable: false,
-			}));
-
-		// Custom vendor categories
-		const customCategories = vendorCategories.map((cat) => ({
+		// ✅ Show ALL platform categories available
+		const allPlatformCategories = platformCategories.map((cat) => ({
 			...cat,
-			registrationType: 'custom',
-			isEditable: true,
-			isDeletable: true,
+			registrationType: 'platform',
+			isEditable: false,
+			isDeletable: false,
 		}));
 
-		return [...selectedPlatformCategories, ...customCategories];
-	}, [platformCategories, vendorCategories, selectedCategories]);
+		return allPlatformCategories;
+
+		// ✅ COMMENTED OUT: Old logic that only showed selected platform + custom
+		// // Selected platform categories
+		// const selectedPlatformCategories = platformCategories
+		// 	.filter((cat) => selectedCategories.includes(cat.title))
+		// 	.map((cat) => ({
+		// 		...cat,
+		// 		registrationType: 'selected',
+		// 		isEditable: false,
+		// 		isDeletable: false,
+		// 	}));
+
+		// // Custom vendor categories
+		// const customCategories = vendorCategories.map((cat) => ({
+		// 	...cat,
+		// 	registrationType: 'custom',
+		// 	isEditable: true,
+		// 	isDeletable: true,
+		// }));
+
+		// return [...selectedPlatformCategories, ...customCategories];
+	}, [platformCategories]); // ✅ UPDATED: Remove vendorCategories and selectedCategories dependencies
 
 	// Local state
 	const [searchQuery, setSearchQuery] = useState('');
 	const [selectedTab, setSelectedTab] = useState('all');
-	const [categoryType, setCategoryType] = useState('all'); // 'all', 'selected', 'custom'
+	// ✅ COMMENTED OUT: No longer needed type filters
+	// const [categoryType, setCategoryType] = useState('all'); // 'all', 'selected', 'custom'
 	const [sortBy, setSortBy] = useState('newest');
-	const [deleting, setDeleting] = useState({});
+	// const [deleting, setDeleting] = useState({});
 	const [refreshing, setRefreshing] = useState(false);
 	const [notification, setNotification] = useState(null);
 
@@ -137,39 +149,36 @@ const ListCategories = () => {
 		return new Date(dateString).toLocaleDateString();
 	};
 
-	// Get filtered categories based on type filter
-	const getFilteredCategoriesByType = () => {
-		switch (categoryType) {
-			case 'selected':
-				return vendorRegisteredCategories.filter(
-					(cat) => cat.registrationType === 'selected'
-				);
-			case 'custom':
-				return vendorRegisteredCategories.filter(
-					(cat) => cat.registrationType === 'custom'
-				);
-			default:
-				return vendorRegisteredCategories;
-		}
-	};
+	// ✅ COMMENTED OUT: No longer needed type filters
+	// // Get filtered categories based on type filter
+	// const getFilteredCategoriesByType = () => {
+	// 	switch (categoryType) {
+	// 		case 'selected':
+	// 			return vendorRegisteredCategories.filter(
+	// 				(cat) => cat.registrationType === 'selected'
+	// 			);
+	// 		case 'custom':
+	// 			return vendorRegisteredCategories.filter(
+	// 				(cat) => cat.registrationType === 'custom'
+	// 			);
+	// 		default:
+	// 			return vendorRegisteredCategories;
+	// 	}
+	// };
 
 	// Enhanced filtering logic
-	const filteredCategories = getFilteredCategoriesByType().filter(
-		(category) => {
-			const matchesSearch =
-				category.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-				category.description
-					?.toLowerCase()
-					.includes(searchQuery.toLowerCase()) ||
-				category.type?.toLowerCase().includes(searchQuery.toLowerCase());
+	const filteredCategories = vendorRegisteredCategories.filter((category) => {
+		const matchesSearch =
+			category.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+			category.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+			category.type?.toLowerCase().includes(searchQuery.toLowerCase());
 
-			const matchesTab =
-				selectedTab === 'all' ||
-				category.type?.toLowerCase() === selectedTab.toLowerCase();
+		const matchesTab =
+			selectedTab === 'all' ||
+			category.type?.toLowerCase() === selectedTab.toLowerCase();
 
-			return matchesSearch && matchesTab;
-		}
-	);
+		return matchesSearch && matchesTab;
+	});
 
 	// Enhanced sorting logic
 	const sortedCategories = [...filteredCategories].sort((a, b) => {
@@ -187,19 +196,24 @@ const ListCategories = () => {
 		}
 	});
 
-	// Enhanced category stats calculation
+	// ✅ MODIFIED: Only count platform categories
 	const categoryStats = {
 		total: vendorRegisteredCategories.length,
-		selected: vendorRegisteredCategories.filter(
-			(cat) => cat.registrationType === 'selected'
-		).length,
-		custom: vendorRegisteredCategories.filter(
-			(cat) => cat.registrationType === 'custom'
-		).length,
+		platform: vendorRegisteredCategories.length, // ✅ All are platform categories
 		room: vendorRegisteredCategories.filter((cat) => cat.type === 'room')
 			.length,
 		service: vendorRegisteredCategories.filter((cat) => cat.type === 'service')
 			.length,
+		style: vendorRegisteredCategories.filter((cat) => cat.type === 'style')
+			.length,
+
+		// ✅ COMMENTED OUT: No longer needed
+		// selected: vendorRegisteredCategories.filter(
+		// 	(cat) => cat.registrationType === 'selected'
+		// ).length,
+		// custom: vendorRegisteredCategories.filter(
+		// 	(cat) => cat.registrationType === 'custom'
+		// ).length,
 	};
 
 	// CRUD OPERATIONS
@@ -210,84 +224,100 @@ const ListCategories = () => {
 		setIsDetailDialogOpen(true);
 	};
 
-	// ✅ Edit Category - Navigate to AddCategory with edit mode
-	const handleEditCategory = (category) => {
-		if (category.registrationType !== 'custom') {
-			addNotification({
-				type: 'error',
-				message: 'Only custom categories can be edited',
-				duration: 5000,
-			});
-			return;
-		}
+	// ✅ FIXED: Properly comment out handleEditCategory function
+	// const handleEditCategory = (category) => {
+	// 	addNotification({
+	// 		type: 'error',
+	// 		message: 'Platform categories cannot be edited',
+	// 		duration: 5000,
+	// 	});
 
-		// Navigate to AddCategory with category data in state
-		navigate('/vendor/add-category', {
-			state: {
-				editCategory: category,
-				editMode: true,
-			},
-		});
-	};
+	// 	// ✅ COMMENTED OUT: Old logic
+	// 	// if (category.registrationType !== 'custom') {
+	// 	// 	addNotification({
+	// 	// 		type: 'error',
+	// 	// 		message: 'Only custom categories can be edited',
+	// 	// 		duration: 5000,
+	// 	// 	});
+	// 	// 	return;
+	// 	// }
 
-	// Delete Category
-	const handleDeleteCategory = async (category) => {
-		if (category.registrationType !== 'custom') {
-			addNotification({
-				type: 'error',
-				message: 'Only custom categories can be deleted',
-				duration: 5000,
-			});
-			return;
-		}
+	// 	// // Navigate to AddCategory with category data in state
+	// 	// navigate('/vendor/add-category', {
+	// 	// 	state: {
+	// 	// 		editCategory: category,
+	// 	// 		editMode: true,
+	// 	// 	},
+	// 	// });
+	// };
 
-		if (
-			!window.confirm(
-				'Are you sure you want to delete this custom category? This action cannot be undone.'
-			)
-		) {
-			return;
-		}
+	// ✅ FIXED: Properly comment out handleDeleteCategory function
+	// const handleDeleteCategory = async (category) => {
+	// 	addNotification({
+	// 		type: 'error',
+	// 		message: 'Platform categories cannot be deleted',
+	// 		duration: 5000,
+	// 	});
 
-		try {
-			setDeleting((prev) => ({ ...prev, [category._id]: true }));
-			await deleteVendorCategory(category._id).unwrap();
+	// 	// ✅ COMMENTED OUT: Old logic
+	// 	// if (category.registrationType !== 'custom') {
+	// 	// 	addNotification({
+	// 	// 		type: 'error',
+	// 	// 		message: 'Only custom categories can be deleted',
+	// 	// 		duration: 5000,
+	// 	// 	});
+	// 	// 	return;
+	// 	// }
 
-			addNotification({
-				type: 'success',
-				message: 'Category deleted successfully',
-				duration: 3000,
-			});
+	// 	// if (
+	// 	// 	!window.confirm(
+	// 	// 		'Are you sure you want to delete this custom category? This action cannot be undone.'
+	// 	// 	)
+	// 	// ) {
+	// 	// 	return;
+	// 	// }
 
-			refetchCategories();
-		} catch (error) {
-			console.error('Failed to delete category:', error);
-			addNotification({
-				type: 'error',
-				message:
-					error.data?.message || 'Failed to delete category. Please try again.',
-				duration: 5000,
-			});
-		} finally {
-			setDeleting((prev) => ({ ...prev, [category._id]: false }));
-		}
-	};
+	// 	// try {
+	// 	// 	setDeleting((prev) => ({ ...prev, [category._id]: true }));
+	// 	// 	await deleteVendorCategory(category._id).unwrap();
 
-	// Handle add category
-	const handleAddCategory = () => {
-		navigate('/vendor/add-category');
-	};
+	// 	// 	addNotification({
+	// 	// 		type: 'success',
+	// 	// 		message: 'Category deleted successfully',
+	// 	// 		duration: 3000,
+	// 	// 	});
 
-	// Handle manage categories
-	const handleManageCategories = () => {
-		navigate('/vendor/add-category');
-	};
+	// 	// 	refetchCategories();
+	// 	// } catch (error) {
+	// 	// 	console.error('Failed to delete category:', error);
+	// 	// 	addNotification({
+	// 	// 		type: 'error',
+	// 	// 		message:
+	// 	// 			error.data?.message || 'Failed to delete category. Please try again.',
+	// 	// 		duration: 5000,
+	// 	// 	});
+	// 	// } finally {
+	// 	// 	setDeleting((prev) => ({ ...prev, [category._id]: false }));
+	// 	// }
+	// };
+
+	// ✅ COMMENTED OUT: No longer needed
+	// const handleAddCategory = () => {
+	// 	navigate('/vendor/add-category');
+	// };
+
+	// ✅ COMMENTED OUT: No longer needed
+	// const handleManageCategories = () => {
+	// 	navigate('/vendor/add-category');
+	// };
 
 	// Handle refresh
 	const handleRefresh = async () => {
 		setRefreshing(true);
 		try {
-			await Promise.all([refetchCategories(), refetchSelected()]);
+			// ✅ COMMENTED OUT: No selected categories to refresh
+			// await Promise.all([refetchCategories(), refetchSelected()]);
+			await refetchCategories();
 			addNotification({
 				type: 'success',
 				message: 'Categories refreshed successfully',
@@ -305,27 +335,37 @@ const ListCategories = () => {
 		}
 	};
 
-	// Get category ownership display
+	// ✅ MODIFIED: Only handle platform categories
 	const getCategoryOwnership = (category) => {
-		if (category.registrationType === 'selected') {
-			return {
-				type: 'selected',
-				label: 'Selected Platform Category',
-				icon: Globe,
-				color: 'text-blue-600',
-				bgColor: 'bg-blue-50',
-				description: 'Platform category you selected',
-			};
-		}
-
 		return {
-			type: 'custom',
-			label: 'Your Custom Category',
-			icon: Lock,
-			color: 'text-green-600',
-			bgColor: 'bg-green-50',
-			description: 'Created by you',
+			type: 'platform',
+			label: 'Platform Category',
+			icon: Globe,
+			color: 'text-blue-600',
+			bgColor: 'bg-blue-50',
+			description: 'Platform category',
 		};
+
+		// ✅ COMMENTED OUT: No longer needed
+		// if (category.registrationType === 'selected') {
+		// 	return {
+		// 		type: 'selected',
+		// 		label: 'Selected Platform Category',
+		// 		icon: Globe,
+		// 		color: 'text-blue-600',
+		// 		bgColor: 'bg-blue-50',
+		// 		description: 'Platform category you selected',
+		// 	};
+		// }
+
+		// return {
+		// 	type: 'custom',
+		// 	label: 'Your Custom Category',
+		// 	icon: Lock,
+		// 	color: 'text-green-600',
+		// 	bgColor: 'bg-green-50',
+		// 	description: 'Created by you',
+		// };
 	};
 
 	// RENDER CONDITIONS
@@ -389,11 +429,11 @@ const ListCategories = () => {
 					<div className="flex items-center justify-between">
 						<div>
 							<h1 className="text-3xl font-bold text-gray-900">
-								My Categories
+								Platform Categories
 							</h1>
 							<p className="text-gray-600 mt-2">
-								Manage categories you've selected and created. Only your
-								registered categories are shown.
+								Browse all available platform categories for your products and
+								services.
 							</p>
 						</div>
 						<div className="flex space-x-3">
@@ -406,21 +446,59 @@ const ListCategories = () => {
 								/>
 								Refresh
 							</Button>
-							<Button onClick={handleManageCategories}>
+							{/* ✅ COMMENTED OUT: No category management needed */}
+							{/* <Button onClick={handleManageCategories}>
 								<Settings className="h-4 w-4 mr-2" />
 								Manage Categories
 							</Button>
 							<Button onClick={handleAddCategory}>
 								<Plus className="h-4 w-4 mr-2" />
 								Add Category
-							</Button>
+							</Button> */}
 						</div>
 					</div>
 				</div>
 
 				{/* Statistics Cards */}
-				<div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+				<div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
 					<Card>
+						<CardContent className="p-4 text-center">
+							<div className="text-2xl font-bold text-blue-600">
+								{categoryStats.total}
+							</div>
+							<p className="text-sm text-gray-600">Total Categories</p>
+						</CardContent>
+					</Card>
+
+					{/* <Card>
+						<CardContent className="p-4 text-center">
+							<div className="text-2xl font-bold text-orange-600">
+								{categoryStats.room}
+							</div>
+							<p className="text-sm text-gray-600">Room Types</p>
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardContent className="p-4 text-center">
+							<div className="text-2xl font-bold text-teal-600">
+								{categoryStats.service}
+							</div>
+							<p className="text-sm text-gray-600">Services</p>
+						</CardContent>
+					</Card>
+
+					<Card>
+						<CardContent className="p-4 text-center">
+							<div className="text-2xl font-bold text-purple-600">
+								{categoryStats.style}
+							</div>
+							<p className="text-sm text-gray-600">Styles</p>
+						</CardContent>
+					</Card> */}
+
+					{/* ✅ COMMENTED OUT: Old statistics cards */}
+					{/* <Card>
 						<CardContent className="p-4 text-center">
 							<div className="text-2xl font-bold text-blue-600">
 								{categoryStats.total}
@@ -445,25 +523,7 @@ const ListCategories = () => {
 							</div>
 							<p className="text-sm text-gray-600">Custom Categories</p>
 						</CardContent>
-					</Card>
-
-					<Card>
-						<CardContent className="p-4 text-center">
-							<div className="text-2xl font-bold text-orange-600">
-								{categoryStats.room}
-							</div>
-							<p className="text-sm text-gray-600">Room Types</p>
-						</CardContent>
-					</Card>
-
-					<Card>
-						<CardContent className="p-4 text-center">
-							<div className="text-2xl font-bold text-teal-600">
-								{categoryStats.service}
-							</div>
-							<p className="text-sm text-gray-600">Services</p>
-						</CardContent>
-					</Card>
+					</Card> */}
 				</div>
 
 				{/* Filters and Search */}
@@ -481,8 +541,9 @@ const ListCategories = () => {
 								/>
 							</div>
 
+							{/* ✅ COMMENTED OUT: No longer needed filters */}
 							{/* Category Type Filter */}
-							<Select value={categoryType} onValueChange={setCategoryType}>
+							{/* <Select value={categoryType} onValueChange={setCategoryType}>
 								<SelectTrigger>
 									<Filter className="h-4 w-4 mr-2" />
 									<SelectValue />
@@ -492,10 +553,10 @@ const ListCategories = () => {
 									<SelectItem value="selected">Selected Platform</SelectItem>
 									<SelectItem value="custom">Custom Only</SelectItem>
 								</SelectContent>
-							</Select>
+							</Select> */}
 
 							{/* Tab Filter */}
-							<Select value={selectedTab} onValueChange={setSelectedTab}>
+							{/* <Select value={selectedTab} onValueChange={setSelectedTab}>
 								<SelectTrigger>
 									<Palette className="h-4 w-4 mr-2" />
 									<SelectValue />
@@ -506,10 +567,10 @@ const ListCategories = () => {
 									<SelectItem value="service">Services</SelectItem>
 									<SelectItem value="style">Styles</SelectItem>
 								</SelectContent>
-							</Select>
+							</Select> */}
 
 							{/* Sort */}
-							<Select value={sortBy} onValueChange={setSortBy}>
+							{/* <Select value={sortBy} onValueChange={setSortBy}>
 								<SelectTrigger>
 									<Users className="h-4 w-4 mr-2" />
 									<SelectValue />
@@ -520,7 +581,7 @@ const ListCategories = () => {
 									<SelectItem value="name">Name A-Z</SelectItem>
 									<SelectItem value="type">Type</SelectItem>
 								</SelectContent>
-							</Select>
+							</Select> */}
 						</div>
 					</CardContent>
 				</Card>
@@ -538,7 +599,6 @@ const ListCategories = () => {
 									className="hover:shadow-md transition-shadow">
 									<CardContent className="p-6">
 										<div className="flex items-start gap-4">
-											{/* ✅ ONLY IMAGE FIX: Use processedImageUrl with fallback */}
 											<div className="relative w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
 												{category.processedImageUrl || category.imageUrl ? (
 													<img
@@ -607,7 +667,8 @@ const ListCategories = () => {
 															<Eye className="h-4 w-4" />
 														</Button>
 
-														{category.registrationType === 'custom' && (
+														{/* ✅ COMMENTED OUT: No edit/delete for platform categories */}
+														{/* {category.registrationType === 'custom' && (
 															<>
 																<Button
 																	variant="ghost"
@@ -628,7 +689,7 @@ const ListCategories = () => {
 																	)}
 																</Button>
 															</>
-														)}
+														)} */}
 													</div>
 												</div>
 											</div>
@@ -645,13 +706,12 @@ const ListCategories = () => {
 									No Categories Found
 								</h3>
 								<p className="text-gray-600 mb-6">
-									{searchQuery ||
-									selectedTab !== 'all' ||
-									categoryType !== 'all'
+									{searchQuery || selectedTab !== 'all'
 										? 'No categories found matching your criteria.'
-										: "You haven't registered any categories yet. Select platform categories or create custom ones."}
+										: 'No platform categories are currently available.'}
 								</p>
-								{!searchQuery &&
+								{/* ✅ COMMENTED OUT: No category management needed */}
+								{/* {!searchQuery &&
 									selectedTab === 'all' &&
 									categoryType === 'all' && (
 										<div className="space-x-4">
@@ -666,7 +726,7 @@ const ListCategories = () => {
 												Create Custom Category
 											</Button>
 										</div>
-									)}
+									)} */}
 							</CardContent>
 						</Card>
 					)}
@@ -755,7 +815,8 @@ const ListCategories = () => {
 							onClick={() => setIsDetailDialogOpen(false)}>
 							Close
 						</Button>
-						{selectedCategory?.registrationType === 'custom' && (
+						{/* ✅ COMMENTED OUT: No edit for platform categories */}
+						{/* {selectedCategory?.registrationType === 'custom' && (
 							<Button
 								onClick={() => {
 									setIsDetailDialogOpen(false);
@@ -764,7 +825,7 @@ const ListCategories = () => {
 								<Edit className="h-4 w-4 mr-2" />
 								Edit Category
 							</Button>
-						)}
+						)} */}
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>

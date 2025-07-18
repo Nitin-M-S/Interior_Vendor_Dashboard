@@ -93,6 +93,12 @@ export const {
 	useDeleteReviewMutation,
 	useUploadPortfolioImagesMutation,
 	useDeletePortfolioImageMutation,
+	useGetAvailableTagsQuery,
+	useGetPopularTagsQuery,
+	useGetAllTagsQuery,
+	useAddTagMutation,
+	useGetTagStatsQuery,
+	useBulkTagOperationsMutation,
 } = baseApi;
 
 // ✅ FIXED: Update grouped auth hooks to include all auth hooks

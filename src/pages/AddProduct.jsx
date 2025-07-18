@@ -32,9 +32,9 @@ import { useNavigate } from 'react-router-dom';
 // RTK Query hooks
 import {
 	useCreateProductMutation,
+	useGetAvailableTagsQuery,
 	useGetVendorAvailableCategoriesQuery,
 	useGetVendorProfileQuery,
-	useGetVendorSelectedCategoriesQuery,
 } from '../store/api';
 
 const AddProduct = () => {
@@ -54,10 +54,13 @@ const AddProduct = () => {
 			skip: !isAuthenticated,
 		});
 
-	const { data: selectedCategoriesData, isLoading: selectedLoading } =
-		useGetVendorSelectedCategoriesQuery(undefined, {
+	// ✅ NEW: Get available tags
+	const { data: tagsData, isLoading: tagsLoading } = useGetAvailableTagsQuery(
+		undefined,
+		{
 			skip: !isAuthenticated,
-		});
+		}
+	);
 
 	// RTK Query mutations
 	const [createProduct, { isLoading: creatingProduct }] =
@@ -66,52 +69,36 @@ const AddProduct = () => {
 	// Process data from API responses
 	const vendor = useMemo(() => vendorData?.data?.vendor, [vendorData]);
 
-	const { platformCategories, vendorCategories } = useMemo(() => {
+	const { platformCategories } = useMemo(() => {
 		const available = availableCategoriesData?.data || [];
 		return {
 			platformCategories:
 				available.filter((cat) => cat?.source === 'platform') || [],
-			vendorCategories:
-				available.filter((cat) => cat?.source === 'vendor') || [],
 		};
 	}, [availableCategoriesData]);
 
-	const selectedCategories = useMemo(() => {
-		return selectedCategoriesData?.data || vendor?.categories || [];
-	}, [selectedCategoriesData, vendor]);
+	// ✅ NEW: Process available tags
+	const availableTags = useMemo(() => {
+		return tagsData?.data?.tags || [];
+	}, [tagsData]);
 
-	// Get all registered categories (selected platform + custom vendor)
+	// ✅ MODIFIED: Get all platform categories (vendor can choose any)
 	const registeredCategories = useMemo(() => {
-		if (
-			!Array.isArray(selectedCategories) ||
-			!Array.isArray(platformCategories) ||
-			!Array.isArray(vendorCategories)
-		) {
+		if (!Array.isArray(platformCategories)) {
 			return [];
 		}
 
-		// Selected platform categories
-		const selectedPlatformCategories = platformCategories
-			.filter((cat) => cat && selectedCategories.includes(cat.title))
-			.map((cat) => ({
-				...cat,
-				value: cat.title,
-				label: `${cat.title} (Platform)`,
-				type: 'platform',
-			}));
-
-		// Custom vendor categories
-		const customCategories = vendorCategories.map((cat) => ({
+		const allPlatformCategories = platformCategories.map((cat) => ({
 			...cat,
 			value: cat.title,
-			label: `${cat.title} (Custom)`,
-			type: 'vendor',
+			label: `${cat.title} (Platform)`,
+			type: 'platform',
 		}));
 
-		return [...selectedPlatformCategories, ...customCategories];
-	}, [platformCategories, vendorCategories, selectedCategories]);
+		return allPlatformCategories;
+	}, [platformCategories]);
 
-	// ✅ FIXED: Simplified form data structure matching Product model
+	// ✅ MODIFIED: Updated form data structure
 	const [formData, setFormData] = useState({
 		name: '',
 		category: '',
@@ -123,7 +110,7 @@ const AddProduct = () => {
 		},
 		consultationFee: '',
 		features: [''],
-		tags: [''],
+		tags: [], // ✅ CHANGED: Now an array of selected tag strings
 		customizablePackages: false,
 	});
 
@@ -137,12 +124,9 @@ const AddProduct = () => {
 	// Debug logging
 	useEffect(() => {
 		console.log('🔍 DEBUG - Vendor Data:', vendor);
-		console.log('🔍 DEBUG - Registered Categories:', registeredCategories);
-		console.log(
-			'🔍 DEBUG - Available Categories:',
-			registeredCategories.map((cat) => cat.value)
-		);
-	}, [vendor, registeredCategories]);
+		console.log('🔍 DEBUG - Available Categories:', registeredCategories);
+		console.log('🔍 DEBUG - Available Tags:', availableTags);
+	}, [vendor, registeredCategories, availableTags]);
 
 	// Notification helper
 	const addNotification = (notif) => {
@@ -190,6 +174,24 @@ const AddProduct = () => {
 				[field]: prev[field].filter((_, i) => i !== index),
 			}));
 		}
+	};
+
+	// ✅ NEW: Handle tag selection
+	const handleTagToggle = (tag) => {
+		setFormData((prev) => ({
+			...prev,
+			tags: prev.tags.includes(tag)
+				? prev.tags.filter((t) => t !== tag)
+				: [...prev.tags, tag],
+		}));
+	};
+
+	// ✅ NEW: Clear all tags
+	const clearAllTags = () => {
+		setFormData((prev) => ({
+			...prev,
+			tags: [],
+		}));
 	};
 
 	// Handle thumbnail image upload
@@ -349,11 +351,7 @@ const AddProduct = () => {
 
 			console.log('🔍 Form validation passed');
 			console.log('🔍 Selected Category:', formData.category);
-			console.log(
-				'🔍 Available Categories:',
-				registeredCategories.map((cat) => cat.value)
-			);
-			console.log('🔍 Vendor Info:', { id: vendor._id, name: vendor.name });
+			console.log('🔍 Selected Tags:', formData.tags);
 
 			// ✅ FIXED: Prepare product data exactly as backend expects
 			const productData = {
@@ -371,7 +369,7 @@ const AddProduct = () => {
 					? parseFloat(formData.consultationFee)
 					: 0,
 				features: formData.features.filter((item) => item.trim()),
-				tags: formData.tags.filter((item) => item.trim()),
+				tags: formData.tags, // ✅ FIXED: Now sends array of selected tags
 				customizablePackages: formData.customizablePackages,
 				status: 'active',
 			};
@@ -383,12 +381,6 @@ const AddProduct = () => {
 				thumbnail: thumbnailImage,
 				gallery: galleryImages,
 			};
-
-			console.log('🔍 Images being sent:', {
-				thumbnailExists: !!thumbnailImage,
-				thumbnailType: thumbnailImage?.type,
-				galleryCount: galleryImages.length,
-			});
 
 			// Create product
 			const result = await createProduct({
@@ -411,9 +403,8 @@ const AddProduct = () => {
 			}, 1500);
 		} catch (error) {
 			console.error('❌ Failed to create product:', error);
-			console.error('❌ Error details:', error);
 
-			// ✅ FIXED: Handle different error response formats
+			// Handle error response formats
 			if (error.data?.errors) {
 				let errorMessages;
 
@@ -462,7 +453,7 @@ const AddProduct = () => {
 			priceRange: { min: '', max: '' },
 			consultationFee: '',
 			features: [''],
-			tags: [''],
+			tags: [], // ✅ CHANGED: Reset to empty array
 			customizablePackages: false,
 		});
 		setThumbnailImage(null);
@@ -497,8 +488,8 @@ const AddProduct = () => {
 		);
 	}
 
-	// Loading state
-	const isLoading = vendorLoading || categoriesLoading || selectedLoading;
+	// ✅ FIXED: Loading state (includes tags loading)
+	const isLoading = vendorLoading || categoriesLoading || tagsLoading;
 	if (isLoading) {
 		return (
 			<div className="flex items-center justify-center min-h-screen">
@@ -523,21 +514,8 @@ const AddProduct = () => {
 						No Categories Available
 					</h3>
 					<p className="text-gray-500 mb-6">
-						You need to select platform categories or create custom categories
-						before adding products/services.
+						No platform categories are available at the moment.
 					</p>
-					<div className="flex justify-center gap-3">
-						<Button
-							variant="outline"
-							onClick={() => navigate('/vendor/add-category')}>
-							<Globe className="w-4 h-4 mr-2" />
-							Select Platform Categories
-						</Button>
-						<Button onClick={() => navigate('/vendor/add-category')}>
-							<Plus className="w-4 h-4 mr-2" />
-							Create Custom Category
-						</Button>
-					</div>
 				</div>
 			</div>
 		);
@@ -564,7 +542,7 @@ const AddProduct = () => {
 						Add Product/Service
 					</h1>
 					<p className="text-gray-600 mt-2">
-						Create a new product or service offering under your registered
+						Create a new product or service offering from available platform
 						categories.
 					</p>
 				</div>
@@ -573,12 +551,6 @@ const AddProduct = () => {
 						variant="outline"
 						onClick={() => navigate('/vendor/list-products')}>
 						View All Products
-					</Button>
-					<Button
-						variant="outline"
-						onClick={() => navigate('/vendor/add-category')}>
-						<Settings className="w-4 h-4 mr-2" />
-						Manage Categories
 					</Button>
 				</div>
 			</div>
@@ -593,7 +565,7 @@ const AddProduct = () => {
 								Available Categories: {registeredCategories.length}
 							</h3>
 							<p className="text-sm text-blue-700">
-								Products must be assigned to one of your registered categories
+								Products must be assigned to one of the platform categories
 							</p>
 						</div>
 					</div>
@@ -647,11 +619,7 @@ const AddProduct = () => {
 									{registeredCategories.map((category) => (
 										<SelectItem key={category._id} value={category.value}>
 											<div className="flex items-center gap-2">
-												{category.type === 'platform' ? (
-													<Globe className="w-4 h-4 text-blue-600" />
-												) : (
-													<Lock className="w-4 h-4 text-green-600" />
-												)}
+												<Globe className="w-4 h-4 text-blue-600" />
 												{category.label}
 											</div>
 										</SelectItem>
@@ -841,54 +809,107 @@ const AddProduct = () => {
 						</div>
 					</div>
 
-					{/* Dynamic Array Fields */}
-					{[
-						{
-							field: 'features',
-							label: 'Features',
-							placeholder: 'e.g., 3D Visualization included',
-						},
-						{
-							field: 'tags',
-							label: 'Tags',
-							placeholder: 'e.g., Modern, Minimalist',
-						},
-					].map(({ field, label, placeholder }) => (
-						<div key={field} className="space-y-2">
-							<Label>{label}</Label>
-							{formData[field].map((item, index) => (
-								<div key={index} className="flex items-center space-x-2">
-									<Input
-										value={item}
-										onChange={(e) =>
-											handleArrayChange(field, index, e.target.value)
-										}
-										placeholder={placeholder}
-										className="flex-1"
-									/>
+					{/* Features */}
+					<div className="space-y-2">
+						<Label>Features</Label>
+						{formData.features.map((feature, index) => (
+							<div key={index} className="flex items-center space-x-2">
+								<Input
+									value={feature}
+									onChange={(e) =>
+										handleArrayChange('features', index, e.target.value)
+									}
+									placeholder="e.g., 3D Visualization included"
+									className="flex-1"
+								/>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => removeArrayItem('features', index)}
+									disabled={formData.features.length === 1}>
+									<Trash2 className="w-4 h-4" />
+								</Button>
+							</div>
+						))}
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => addArrayItem('features')}>
+							<Plus className="w-4 h-4 mr-2" />
+							Add Feature
+						</Button>
+					</div>
+
+					{/* ✅ NEW: Interior Design Tags Selection */}
+					<div className="space-y-4">
+						<div className="flex items-center justify-between">
+							<Label>Interior Design Tags</Label>
+							<div className="flex items-center space-x-2">
+								<span className="text-sm text-gray-500">
+									{formData.tags.length} selected
+								</span>
+								{formData.tags.length > 0 && (
 									<Button
 										type="button"
 										variant="outline"
 										size="sm"
-										onClick={() => removeArrayItem(field, index)}
-										disabled={formData[field].length === 1}>
-										<Trash2 className="w-4 h-4" />
+										onClick={clearAllTags}>
+										Clear All
 									</Button>
+								)}
+							</div>
+						</div>
+
+						{/* Selected Tags Display */}
+						{formData.tags.length > 0 && (
+							<div className="flex flex-wrap gap-2 p-3 bg-gray-50 rounded-lg">
+								{formData.tags.map((tag) => (
+									<Badge
+										key={tag}
+										variant="secondary"
+										className="bg-blue-100 text-blue-800 hover:bg-blue-200 cursor-pointer"
+										onClick={() => handleTagToggle(tag)}>
+										{tag}
+										<X className="w-3 h-3 ml-1" />
+									</Badge>
+								))}
+							</div>
+						)}
+
+						{/* Available Tags Grid */}
+						<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 max-h-64 overflow-y-auto p-3 border rounded-lg">
+							{availableTags.map((tag) => (
+								<div
+									key={tag}
+									className={`flex items-center space-x-2 p-2 rounded-lg cursor-pointer transition-colors ${
+										formData.tags.includes(tag)
+											? 'bg-blue-100 border-blue-300'
+											: 'bg-gray-50 hover:bg-gray-100 border-gray-200'
+									} border`}
+									onClick={() => handleTagToggle(tag)}>
+									<input
+										type="checkbox"
+										checked={formData.tags.includes(tag)}
+										onChange={() => handleTagToggle(tag)}
+										className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+									/>
+									<span className="text-sm font-medium text-gray-700 select-none">
+										{tag}
+									</span>
 								</div>
 							))}
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								onClick={() => addArrayItem(field)}>
-								<Plus className="w-4 h-4 mr-2" />
-								Add {label.slice(0, -1)}
-							</Button>
 						</div>
-					))}
+
+						<p className="text-xs text-gray-500">
+							Select multiple tags that best describe your product/service style
+							and features.
+						</p>
+					</div>
 
 					{/* Customizable Packages */}
-					<div className="flex items-center space-x-2">
+					{/* <div className="flex items-center space-x-2">
 						<input
 							id="customizable"
 							type="checkbox"
@@ -899,7 +920,7 @@ const AddProduct = () => {
 							className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
 						/>
 						<Label htmlFor="customizable">Offers customizable packages</Label>
-					</div>
+					</div> */}
 				</CardContent>
 			</Card>
 

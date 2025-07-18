@@ -23,7 +23,6 @@ import VendorDashboard from './pages/VendorDashboard';
 import VendorDetail from './pages/VendorDetail';
 import Views from './pages/Views';
 
-// ✅ FIXED ErrorBoundary
 class ErrorBoundary extends React.Component {
 	constructor(props) {
 		super(props);
@@ -97,10 +96,8 @@ function App() {
 			<ErrorBoundary>
 				<Router>
 					<Routes>
-						{/* Public routes */}
 						<Route path="/login" element={<VendorLogin />} />
 
-						{/* Protected vendor routes */}
 						<Route
 							path="/vendor/*"
 							element={

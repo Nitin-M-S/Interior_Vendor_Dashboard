@@ -191,6 +191,8 @@ export const baseApi = createApi({
 		'UnreadCount',
 		'Review',
 		'ReviewStats',
+		'Tag',
+		'TagStats',
 	],
 
 	endpoints: (builder) => ({
@@ -1190,6 +1192,58 @@ export const baseApi = createApi({
 				};
 			},
 			invalidatesTags: ['VendorProfile', 'Vendor'],
+		}),
+		getAvailableTags: builder.query({
+			query: () => '/vendors/tags',
+			providesTags: ['Tag'],
+		}),
+
+		// For Vendors - Get popular tags with usage stats
+		getPopularTags: builder.query({
+			query: () => '/vendors/tags/popular',
+			providesTags: ['Tag', 'TagStats'],
+		}),
+
+		// For Admins - Get all tags with statistics
+		getAllTags: builder.query({
+			query: () => '/admin/tags',
+			providesTags: ['Tag', 'TagStats'],
+		}),
+
+		// For Admins - Add new tag (requires code update)
+		addTag: builder.mutation({
+			query: ({ tagName }) => ({
+				url: '/admin/tags',
+				method: 'POST',
+				body: { tagName },
+			}),
+			invalidatesTags: ['Tag', 'TagStats'],
+		}),
+
+		// For Admins - Get specific tag statistics
+		getTagStats: builder.query({
+			query: (tagName) => `/admin/tags/${tagName}/stats`,
+			providesTags: (result, error, tagName) => [
+				'TagStats',
+				{ type: 'Tag', id: tagName },
+			],
+		}),
+
+		// For Admins - Bulk tag operations (replace/remove)
+		bulkTagOperations: builder.mutation({
+			query: ({ operation, fromTag, toTag, productIds }) => ({
+				url: '/admin/tags/bulk',
+				method: 'POST',
+				body: { operation, fromTag, toTag, productIds },
+			}),
+			invalidatesTags: [
+				'Tag',
+				'TagStats',
+				'Product',
+				'MyProduct',
+				'VendorDashboard',
+				'VendorAnalytics',
+			],
 		}),
 	}),
 });

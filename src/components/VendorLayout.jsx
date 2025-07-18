@@ -123,15 +123,8 @@ const VendorLayout = ({ children }) => {
 									<Menu className="h-6 w-6" />
 								</Button>
 
-								<div className="flex-shrink-0">
-									<h1 className="text-xl font-bold text-gray-900">
-										Interior 5D
-									</h1>
-								</div>
-
 								{/* Breadcrumb */}
 								<div className="hidden md:flex items-center text-sm text-gray-500">
-									<span>/</span>
 									<span className="ml-2 text-gray-700 font-medium">
 										{formatPath(location.pathname)}
 									</span>

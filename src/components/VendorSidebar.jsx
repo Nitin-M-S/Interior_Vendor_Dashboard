@@ -9,7 +9,7 @@ import {
 	MessageSquare,
 	Package,
 	Plus,
-	Settings, // ✅ Added Settings icon
+	Settings,
 	ShoppingCart,
 	Star,
 	User,
@@ -26,11 +26,11 @@ import {
 	useGetUnreadCountQuery,
 	useGetVendorAvailableCategoriesQuery,
 	useGetVendorProfileQuery,
-	useGetVendorSelectedCategoriesQuery,
 	useLogoutMutation,
 } from '../store/api';
 
 const VendorSidebar = ({ isOpen, setIsOpen }) => {
+	// ✅ FIXED: Removed async
 	const location = useLocation();
 	const navigate = useNavigate();
 	const dispatch = useDispatch();
@@ -58,10 +58,11 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 		{ skip: !isAuthenticated }
 	);
 
-	const { data: selectedCategoriesData } = useGetVendorSelectedCategoriesQuery(
-		undefined,
-		{ skip: !isAuthenticated }
-	);
+	// ✅ COMMENTED OUT: Not needed for platform-only approach
+	// const { data: selectedCategoriesData } = useGetVendorSelectedCategoriesQuery(
+	// 	undefined,
+	// 	{ skip: !isAuthenticated }
+	// );
 
 	const { data: reviewsData } = useGetMyReviewsQuery(
 		{ limit: 1000 },
@@ -73,18 +74,28 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 	// Extract vendor data
 	const vendor = vendorData?.data?.vendor;
 
-	// Calculate registered categories count
+	// ✅ FIXED: Calculate only platform categories count
 	const registeredCategoriesCount = useMemo(() => {
-		const selectedCategories =
-			selectedCategoriesData?.data || vendor?.categories || [];
-		const selectedPlatformCount = selectedCategories.length || 0;
-
 		const available = categoriesData?.data || [];
-		const vendorCategories = available.filter((cat) => cat.source === 'vendor');
-		const customVendorCount = vendorCategories.length || 0;
 
-		return selectedPlatformCount + customVendorCount;
-	}, [categoriesData, selectedCategoriesData, vendor]);
+		// Only count platform categories
+		const platformCategories = available.filter(
+			(cat) => cat.categoryType === 'platform'
+		);
+
+		return platformCategories.length || 0;
+
+		// ✅ COMMENTED OUT: Old logic that counted both platform and vendor categories
+		// const selectedCategories =
+		// 	selectedCategoriesData?.data || vendor?.categories || [];
+		// const selectedPlatformCount = selectedCategories.length || 0;
+
+		// const available = categoriesData?.data || [];
+		// const vendorCategories = available.filter((cat) => cat.source === 'vendor');
+		// const customVendorCount = vendorCategories.length || 0;
+
+		// return selectedPlatformCount + customVendorCount;
+	}, [categoriesData]); // ✅ FIXED: Updated dependencies
 
 	// Calculate stats for badges
 	const stats = useMemo(() => {
@@ -104,30 +115,14 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 			icon: LayoutDashboard,
 		},
 		{
-			title: 'Profile Settings', // ✅ Added Profile Settings
+			title: 'Profile Settings',
 			href: '/vendor/vendor-detail',
 			icon: Settings,
-		},
-		{
-			title: 'Views',
-			href: '/vendor/views',
-			icon: Eye,
-		},
-		{
-			title: 'Add Category',
-			href: '/vendor/add-category',
-			icon: Plus,
 		},
 		{
 			title: 'Add Product',
 			href: '/vendor/add-product',
 			icon: Package,
-		},
-		{
-			title: 'Reviews',
-			href: '/vendor/reviews',
-			icon: Star,
-			badge: stats.totalReviews > 0 ? stats.totalReviews : null,
 		},
 		{
 			title: 'List Categories',
@@ -139,13 +134,6 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 			title: 'List Products',
 			href: '/vendor/list-products',
 			icon: ShoppingCart,
-			badge: stats.totalProducts > 0 ? stats.totalProducts : null,
-		},
-		{
-			title: 'Messages',
-			href: '/vendor/messages',
-			icon: MessageSquare,
-			badge: stats.unreadMessages > 0 ? stats.unreadMessages : null,
 		},
 	];
 
