@@ -1139,6 +1139,58 @@ export const baseApi = createApi({
 			}),
 			invalidatesTags: ['Review', 'ReviewStats'],
 		}),
+
+		uploadPortfolioImages: builder.mutation({
+			query: ({ images }) => {
+				const formData = new FormData();
+
+				// Add portfolio images
+				if (images && images.length > 0) {
+					Array.from(images).forEach((img) => {
+						formData.append('portfolio', img);
+					});
+				}
+
+				return {
+					url: '/vendors/profile/portfolio',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['VendorProfile', 'Vendor'],
+		}),
+
+		deletePortfolioImage: builder.mutation({
+			query: ({ imageUrl }) => ({
+				url: '/vendors/profile/portfolio',
+				method: 'DELETE',
+				body: { imageUrl },
+			}),
+			invalidatesTags: ['VendorProfile', 'Vendor'],
+		}),
+
+		updateVendorImages: builder.mutation({
+			query: ({ profileImage, coverImage }) => {
+				const formData = new FormData();
+
+				// Add profile image if provided
+				if (profileImage) {
+					formData.append('profileImage', profileImage);
+				}
+
+				// Add cover image if provided
+				if (coverImage) {
+					formData.append('coverImage', coverImage);
+				}
+
+				return {
+					url: '/vendors/profile/images',
+					method: 'PUT',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['VendorProfile', 'Vendor'],
+		}),
 	}),
 });
 

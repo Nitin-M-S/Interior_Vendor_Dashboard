@@ -13,6 +13,7 @@ import {
 	Briefcase,
 	Calendar,
 	Edit,
+	Eye,
 	Globe,
 	ImageIcon,
 	Mail,
@@ -21,6 +22,7 @@ import {
 	Save,
 	Shield,
 	Star,
+	Trash2,
 	Upload,
 	User,
 	X,
@@ -29,10 +31,11 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
-// ✅ Import RTK Query hooks (including new portfolio hooks)
+// ✅ Import ALL RTK Query hooks (existing + new)
 import {
 	useDeletePortfolioImageMutation,
 	useGetVendorProfileQuery,
+	useUpdateVendorImagesMutation,
 	useUpdateVendorProfileMutation,
 	useUploadPortfolioImagesMutation,
 } from '../store/api';
@@ -69,7 +72,13 @@ const VendorDetail = () => {
 	const [portfolioFiles, setPortfolioFiles] = useState([]);
 	const [portfolioPreview, setPortfolioPreview] = useState([]);
 
-	// ✅ RTK Query hooks (existing + new portfolio hooks)
+	// ✅ NEW: Profile & Cover image management state
+	const [profileImageFile, setProfileImageFile] = useState(null);
+	const [coverImageFile, setCoverImageFile] = useState(null);
+	const [profileImagePreview, setProfileImagePreview] = useState(null);
+	const [coverImagePreview, setCoverImagePreview] = useState(null);
+
+	// ✅ RTK Query hooks (existing + new)
 	const {
 		data: vendorData,
 		error: vendorError,
@@ -89,6 +98,10 @@ const VendorDetail = () => {
 		useUploadPortfolioImagesMutation();
 	const [deletePortfolioImage, { isLoading: isDeletingPortfolio }] =
 		useDeletePortfolioImageMutation();
+
+	// ✅ NEW: Profile & Cover image update hook
+	const [updateVendorImages, { isLoading: isUpdatingImages }] =
+		useUpdateVendorImagesMutation();
 
 	// ✅ Extract vendor data
 	const vendor = vendorData?.data?.vendor;
@@ -271,6 +284,76 @@ const VendorDetail = () => {
 		setPortfolioPreview([]);
 		const fileInput = document.getElementById('portfolio-upload');
 		if (fileInput) fileInput.value = '';
+	};
+
+	// ✅ NEW: Profile image selection handler
+	const handleProfileImageSelect = (e) => {
+		const file = e.target.files[0];
+		if (file) {
+			setProfileImageFile(file);
+			setProfileImagePreview(URL.createObjectURL(file));
+		}
+	};
+
+	// ✅ NEW: Cover image selection handler
+	const handleCoverImageSelect = (e) => {
+		const file = e.target.files[0];
+		if (file) {
+			setCoverImageFile(file);
+			setCoverImagePreview(URL.createObjectURL(file));
+		}
+	};
+
+	// ✅ NEW: Update vendor images handler
+	const handleUpdateVendorImages = async () => {
+		if (!profileImageFile && !coverImageFile) {
+			alert('Please select at least one image to update');
+			return;
+		}
+
+		try {
+			console.log('📤 Updating vendor images...', {
+				profileImageFile,
+				coverImageFile,
+			});
+			const result = await updateVendorImages({
+				profileImage: profileImageFile,
+				coverImage: coverImageFile,
+			}).unwrap();
+
+			console.log('✅ Vendor images updated:', result);
+
+			// Clear selected files and previews
+			setProfileImageFile(null);
+			setCoverImageFile(null);
+			setProfileImagePreview(null);
+			setCoverImagePreview(null);
+
+			// Clear file inputs
+			const profileInput = document.getElementById('profile-image-update');
+			const coverInput = document.getElementById('cover-image-update');
+			if (profileInput) profileInput.value = '';
+			if (coverInput) coverInput.value = '';
+
+			// Refresh vendor data
+			await refetchVendor();
+			alert('Vendor images updated successfully!');
+		} catch (error) {
+			console.error('❌ Vendor images update error:', error);
+			alert('Failed to update vendor images. Please try again.');
+		}
+	};
+
+	// ✅ NEW: Clear image previews
+	const clearImagePreviews = () => {
+		setProfileImageFile(null);
+		setCoverImageFile(null);
+		setProfileImagePreview(null);
+		setCoverImagePreview(null);
+		const profileInput = document.getElementById('profile-image-update');
+		const coverInput = document.getElementById('cover-image-update');
+		if (profileInput) profileInput.value = '';
+		if (coverInput) coverInput.value = '';
 	};
 
 	// ✅ Calculate profile completion percentage
@@ -462,10 +545,11 @@ const VendorDetail = () => {
 
 				{/* Main Content Tabs */}
 				<Tabs defaultValue="profile" className="space-y-6">
-					<TabsList className="grid w-full grid-cols-4">
+					<TabsList className="grid w-full grid-cols-5">
 						<TabsTrigger value="profile">Profile</TabsTrigger>
 						<TabsTrigger value="business">Business</TabsTrigger>
 						<TabsTrigger value="portfolio">Portfolio</TabsTrigger>
+						<TabsTrigger value="images">Images</TabsTrigger>
 						<TabsTrigger value="settings">Settings</TabsTrigger>
 					</TabsList>
 
@@ -822,7 +906,7 @@ const VendorDetail = () => {
 						</div>
 					</TabsContent>
 
-					{/* ✅ NEW: Portfolio Tab */}
+					{/* ✅ Portfolio Tab */}
 					<TabsContent value="portfolio">
 						<Card>
 							<CardHeader>
@@ -923,7 +1007,7 @@ const VendorDetail = () => {
 															variant="destructive"
 															size="sm"
 															className="opacity-0 group-hover:opacity-100 transition-opacity">
-															<X className="h-4 w-4" />
+															<Trash2 className="h-4 w-4" />
 														</Button>
 													</div>
 												</div>
@@ -941,6 +1025,150 @@ const VendorDetail = () => {
 											</p>
 										</div>
 									)}
+								</div>
+							</CardContent>
+						</Card>
+					</TabsContent>
+
+					{/* ✅ NEW: Images Tab */}
+					<TabsContent value="images">
+						<Card>
+							<CardHeader>
+								<CardTitle className="flex items-center gap-2">
+									<ImageIcon className="h-5 w-5" />
+									Profile & Cover Images
+								</CardTitle>
+							</CardHeader>
+							<CardContent>
+								<div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+									{/* Profile Image Section */}
+									<div className="space-y-4">
+										<h3 className="text-lg font-medium">Profile Image</h3>
+
+										{/* Current Profile Image */}
+										<div className="space-y-2">
+											<Label>Current Profile Image</Label>
+											<div className="relative">
+												<img
+													src={
+														vendor?.images?.profileImage ||
+														'/default-avatar.png'
+													}
+													alt="Current Profile"
+													className="w-32 h-32 object-cover rounded-lg border shadow-sm"
+												/>
+											</div>
+										</div>
+
+										{/* Profile Image Upload */}
+										<div className="space-y-2">
+											<Label htmlFor="profile-image-update">
+												Update Profile Image
+											</Label>
+											<Input
+												id="profile-image-update"
+												type="file"
+												accept="image/*"
+												onChange={handleProfileImageSelect}
+												disabled={isUpdatingImages}
+											/>
+											{profileImagePreview && (
+												<div className="mt-3">
+													<Label>Preview</Label>
+													<img
+														src={profileImagePreview}
+														alt="Profile Preview"
+														className="w-32 h-32 object-cover rounded-lg border shadow-sm"
+													/>
+												</div>
+											)}
+										</div>
+									</div>
+
+									{/* Cover Image Section */}
+									<div className="space-y-4">
+										<h3 className="text-lg font-medium">Cover Image</h3>
+
+										{/* Current Cover Image */}
+										<div className="space-y-2">
+											<Label>Current Cover Image</Label>
+											<div className="relative">
+												<img
+													src={
+														vendor?.images?.coverImage || '/default-cover.png'
+													}
+													alt="Current Cover"
+													className="w-full h-32 object-cover rounded-lg border shadow-sm"
+												/>
+											</div>
+										</div>
+
+										{/* Cover Image Upload */}
+										<div className="space-y-2">
+											<Label htmlFor="cover-image-update">
+												Update Cover Image
+											</Label>
+											<Input
+												id="cover-image-update"
+												type="file"
+												accept="image/*"
+												onChange={handleCoverImageSelect}
+												disabled={isUpdatingImages}
+											/>
+											{coverImagePreview && (
+												<div className="mt-3">
+													<Label>Preview</Label>
+													<img
+														src={coverImagePreview}
+														alt="Cover Preview"
+														className="w-full h-32 object-cover rounded-lg border shadow-sm"
+													/>
+												</div>
+											)}
+										</div>
+									</div>
+								</div>
+
+								{/* Action Buttons */}
+								<div className="flex gap-3 mt-6">
+									<Button
+										onClick={handleUpdateVendorImages}
+										disabled={
+											isUpdatingImages || (!profileImageFile && !coverImageFile)
+										}
+										className="flex items-center gap-2">
+										{isUpdatingImages ? (
+											<>
+												<Upload className="h-4 w-4 animate-spin" />
+												Updating...
+											</>
+										) : (
+											<>
+												<Upload className="h-4 w-4" />
+												Update Images
+											</>
+										)}
+									</Button>
+
+									<Button
+										onClick={clearImagePreviews}
+										variant="outline"
+										disabled={isUpdatingImages}>
+										Clear Selection
+									</Button>
+								</div>
+
+								{/* Helper Text */}
+								<div className="mt-4 p-4 bg-blue-50 rounded-lg">
+									<p className="text-sm text-blue-700">
+										<strong>Tips:</strong>
+									</p>
+									<ul className="text-sm text-blue-600 mt-2 space-y-1">
+										<li>• Profile image: Best size is 300x300px (square)</li>
+										<li>• Cover image: Best size is 800x400px (landscape)</li>
+										<li>• Supported formats: JPG, PNG, WEBP</li>
+										<li>• You can update one or both images at once</li>
+									</ul>
 								</div>
 							</CardContent>
 						</Card>
@@ -1006,6 +1234,25 @@ const VendorDetail = () => {
 										<p className="text-red-700">{vendor.rejectionReason}</p>
 									</div>
 								)}
+
+								<div className="p-4 bg-gray-50 rounded-lg">
+									<h3 className="font-medium mb-2">Portfolio Statistics</h3>
+									<div className="grid grid-cols-2 gap-4 text-sm">
+										<div>
+											<p className="text-gray-600">Portfolio Images</p>
+											<p className="font-semibold">
+												{vendor.images?.portfolio?.length || 0}
+											</p>
+										</div>
+										<div>
+											<p className="text-gray-600">Profile Images</p>
+											<p className="font-semibold">
+												{(vendor.images?.profileImage ? 1 : 0) +
+													(vendor.images?.coverImage ? 1 : 0)}
+											</p>
+										</div>
+									</div>
+								</div>
 							</CardContent>
 						</Card>
 					</TabsContent>

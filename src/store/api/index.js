@@ -88,8 +88,11 @@ export const {
 	useGetUserReviewsQuery,
 	useGetReviewStatsQuery,
 	useRespondToReviewMutation,
+	useUpdateVendorImagesMutation,
 	useUpdateReviewMutation,
 	useDeleteReviewMutation,
+	useUploadPortfolioImagesMutation,
+	useDeletePortfolioImageMutation,
 } = baseApi;
 
 // ✅ FIXED: Update grouped auth hooks to include all auth hooks
