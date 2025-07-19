@@ -18,6 +18,7 @@ import {
 	CheckCircle,
 	Image as ImageIcon,
 	RefreshCw,
+	Star,
 	UserCheck,
 	X,
 } from 'lucide-react';
@@ -44,7 +45,7 @@ const VendorDetailsForm = () => {
 
 	// Local state
 	const [formData, setFormData] = useState({
-		phone: '', // ✅ ADDED: Phone field
+		phone: '',
 		title: '',
 		professionType: '',
 		license: '',
@@ -53,7 +54,7 @@ const VendorDetailsForm = () => {
 		pincode: '',
 		budgetLevel: '',
 		languages: [],
-		categories: [],
+		categories: [], // ✅ This will be auto-populated with all platform categories
 		credentials: [],
 		projectTypes: [],
 		styles: [],
@@ -84,6 +85,17 @@ const VendorDetailsForm = () => {
 			(category) => category.categoryType === 'platform'
 		);
 	}, [categoriesRes]);
+
+	// ✅ NEW: Auto-assign all platform categories when they're loaded
+	useEffect(() => {
+		if (platformCategories.length > 0) {
+			const allCategoryTitles = platformCategories.map((cat) => cat.title);
+			setFormData((prev) => ({
+				...prev,
+				categories: allCategoryTitles,
+			}));
+		}
+	}, [platformCategories]);
 
 	// Options
 	const professionOptions = [
@@ -319,7 +331,7 @@ const VendorDetailsForm = () => {
 		</div>
 	);
 
-	// Form validation
+	// ✅ UPDATED: Form validation - removed categories validation
 	const validateForm = () => {
 		const errors = {};
 
@@ -331,17 +343,13 @@ const VendorDetailsForm = () => {
 			errors.professionType = 'Profession type is required';
 		}
 
-		if (formData.categories.length === 0) {
-			errors.categories = 'Please select at least one category';
-		}
+		// ✅ REMOVED: Categories validation since all categories are auto-assigned
 
 		setFormErrors(errors);
 		return Object.keys(errors).length === 0;
 	};
 
-	// Handle form submission
-	// Handle form submission - UPDATED to handle Google photo
-	// Handle form submission - FIXED Google photo handling
+	// ✅ UPDATED: Form submission with automatic category assignment
 	const handleSubmit = async (e) => {
 		e.preventDefault();
 
@@ -366,12 +374,15 @@ const VendorDetailsForm = () => {
 		}
 
 		try {
-			// ✅ FIX: Don't put Google photo URL in images object
-			// Just send the actual uploaded files
 			const finalImageFiles = {
-				profileImage: imageFiles.profileImage, // Only actual file uploads
+				profileImage: imageFiles.profileImage,
 				coverImage: imageFiles.coverImage,
 			};
+
+			// ✅ ENSURE: All platform categories are assigned
+			const allPlatformCategoryTitles = platformCategories.map(
+				(cat) => cat.title
+			);
 
 			// Prepare registration data
 			const registrationData = {
@@ -382,11 +393,14 @@ const VendorDetailsForm = () => {
 				phone: formData.phone,
 				authProvider: tempVendorData.authProvider,
 
-				// ✅ FIX: Send Google photo URL in vendor data, not images
+				// Google photo URL
 				googlePhotoURL: tempVendorData.googlePhotoURL || null,
 
 				// Profile data
 				...formData,
+
+				// ✅ FORCE: Assign ALL platform categories
+				categories: allPlatformCategoryTitles,
 
 				// Set defaults for required fields
 				title: formData.title || 'Professional',
@@ -412,15 +426,17 @@ const VendorDetailsForm = () => {
 						: ['Quality Service'],
 			};
 
-			console.log('🚀 Submitting registration data:', registrationData);
-			console.log('🖼️ Image files (only actual files):', finalImageFiles);
+			console.log('🚀 Submitting registration data with ALL categories:', {
+				...registrationData,
+				categoriesCount: allPlatformCategoryTitles.length,
+				categories: allPlatformCategoryTitles,
+			});
 
 			const result = await completeRegistration({
 				vendorData: registrationData,
-				images: finalImageFiles, // Only actual file uploads
+				images: finalImageFiles,
 			}).unwrap();
 
-			// Rest of your existing success handling...
 			console.log('✅ Registration completed:', result);
 
 			if (result.data.token) {
@@ -432,8 +448,7 @@ const VendorDetailsForm = () => {
 
 			addNotification({
 				type: 'success',
-				message:
-					'Registration completed successfully! Welcome to our platform.',
+				message: `Registration completed successfully! You now have access to all ${allPlatformCategoryTitles.length} service categories.`,
 				duration: 5000,
 			});
 
@@ -529,7 +544,6 @@ const VendorDetailsForm = () => {
 								</Label>
 								<p className="text-gray-900">{tempVendorData.email}</p>
 							</div>
-
 							<div>
 								<Label className="text-sm font-medium text-gray-600">
 									Auth Provider
@@ -683,14 +697,19 @@ const VendorDetailsForm = () => {
 								/>
 							</div>
 
-							{/* Platform Categories */}
+							{/* ✅ UPDATED: Auto-assigned Platform Categories (Read-only display) */}
 							<div>
-								<Label>
-									Service Categories <span className="text-red-500">*</span>
+								<Label className="flex items-center">
+									<Star className="h-4 w-4 mr-2 text-yellow-500" />
+									Service Categories
+									<Badge variant="secondary" className="ml-2">
+										Auto-assigned: All Categories
+									</Badge>
 								</Label>
 								<p className="text-sm text-gray-600 mb-3">
-									Select categories that match your expertise (
-									{platformCategories.length} available)
+									You will automatically have access to all{' '}
+									{platformCategories.length} platform categories. No selection
+									required - you can offer services in all categories!
 								</p>
 
 								{categoriesLoading ? (
@@ -699,53 +718,40 @@ const VendorDetailsForm = () => {
 										Loading categories...
 									</div>
 								) : (
-									<div
-										className={`grid grid-cols-2 md:grid-cols-3 gap-3 max-h-48 overflow-y-auto border rounded-lg p-3 ${
-											formErrors.categories ? 'border-red-500' : ''
-										}`}>
-										{platformCategories.map((category) => (
-											<div
-												key={category._id}
-												className="flex items-center space-x-2">
-												<Checkbox
-													id={category._id}
-													checked={formData.categories.includes(category.title)}
-													onCheckedChange={() =>
-														handleArrayChange('categories', category.title)
-													}
-												/>
-												<Label
-													htmlFor={category._id}
-													className="text-sm cursor-pointer">
+									<div className="border rounded-lg p-4 bg-green-50">
+										<div className="flex items-center mb-3">
+											<CheckCircle className="h-5 w-5 text-green-500 mr-2" />
+											<span className="font-medium text-green-700">
+												All {platformCategories.length} categories will be
+												assigned to your account:
+											</span>
+										</div>
+										<div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+											{platformCategories.map((category) => (
+												<Badge
+													key={category._id}
+													variant="outline"
+													className="justify-start border-green-200 text-green-700 bg-green-50">
+													<Star className="h-3 w-3 mr-1" />
 													{category.title}
-												</Label>
-											</div>
-										))}
+												</Badge>
+											))}
+										</div>
 									</div>
 								)}
 
-								{formErrors.categories && (
-									<p className="text-sm text-red-500 mt-1">
-										{formErrors.categories}
-									</p>
-								)}
-
-								{formData.categories.length > 0 && (
-									<div className="flex flex-wrap gap-2 mt-3">
-										{formData.categories.map((category) => (
-											<Badge
-												key={category}
-												variant="secondary"
-												className="cursor-pointer"
-												onClick={() =>
-													handleArrayChange('categories', category)
-												}>
-												{category}
-												<X className="h-3 w-3 ml-1" />
-											</Badge>
-										))}
+								<div className="mt-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+									<div className="flex items-start">
+										<AlertCircle className="h-4 w-4 text-blue-500 mr-2 mt-0.5" />
+										<div className="text-sm text-blue-700">
+											<p className="font-medium">Why all categories?</p>
+											<p>
+												This gives you maximum flexibility to showcase your work
+												across all service areas and reach more customers.
+											</p>
+										</div>
 									</div>
-								)}
+								</div>
 							</div>
 
 							{/* Multi-select sections */}

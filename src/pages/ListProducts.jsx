@@ -582,7 +582,7 @@ const ListProducts = () => {
 		refetch: refreshProducts,
 		isSuccess,
 	} = useGetMyProductsQuery(
-		{},
+		{ limit: 1000, page: 1 },
 		{
 			skip: !isAuthenticated || !authStable,
 			refetchOnMountOrArgChange: true,
