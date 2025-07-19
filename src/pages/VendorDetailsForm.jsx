@@ -529,12 +529,7 @@ const VendorDetailsForm = () => {
 								</Label>
 								<p className="text-gray-900">{tempVendorData.email}</p>
 							</div>
-							<div>
-								<Label className="text-sm font-medium text-gray-600">
-									Phone
-								</Label>
-								<p className="text-gray-500 italic">Will be collected below</p>
-							</div>
+
 							<div>
 								<Label className="text-sm font-medium text-gray-600">
 									Auth Provider
