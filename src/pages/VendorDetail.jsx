@@ -105,6 +105,9 @@ const VendorDetail = () => {
 
 	// ✅ Extract vendor data
 	const vendor = vendorData?.data?.vendor;
+	useEffect(() => {
+		console.log('Vendor data loaded:', vendor);
+	}, [vendor]);
 
 	// ✅ Initialize form data when vendor data loads
 	useEffect(() => {

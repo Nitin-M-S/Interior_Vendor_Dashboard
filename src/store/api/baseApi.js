@@ -1245,6 +1245,49 @@ export const baseApi = createApi({
 				'VendorAnalytics',
 			],
 		}),
+		completeVendorRegistration: builder.mutation({
+			query: ({ vendorData, images = {} }) => {
+				const formData = new FormData();
+
+				// Add vendor data
+				Object.entries(vendorData).forEach(([key, value]) => {
+					if (value !== null && value !== undefined) {
+						if (key === 'location' && typeof value === 'object') {
+							Object.entries(value).forEach(([subKey, subValue]) => {
+								if (
+									subValue !== null &&
+									subValue !== undefined &&
+									subValue !== ''
+								) {
+									formData.append(`location.${subKey}`, subValue);
+								}
+							});
+						} else if (Array.isArray(value)) {
+							value.forEach((item, index) => {
+								formData.append(`${key}[${index}]`, item);
+							});
+						} else {
+							formData.append(key, value);
+						}
+					}
+				});
+
+				// Add images
+				if (images.profileImage) {
+					formData.append('profileImage', images.profileImage);
+				}
+				if (images.coverImage) {
+					formData.append('coverImage', images.coverImage);
+				}
+
+				return {
+					url: '/auth/complete-registration',
+					method: 'POST',
+					body: formData,
+				};
+			},
+			invalidatesTags: ['Auth', 'VendorProfile'],
+		}),
 	}),
 });
 

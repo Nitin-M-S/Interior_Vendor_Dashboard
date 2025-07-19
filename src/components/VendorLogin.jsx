@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Eye, EyeOff, Lock, User } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
 	useLoginWithEmailMutation,
 	useLoginWithGoogleMutation,
@@ -370,6 +370,11 @@ const VendorLogin = () => {
 										'Sign in to Vendor Panel'
 									)}
 								</Button>
+								<Link to="/vendor/registration">
+									<button className="text-sm text-blue-600 hover:text-blue-800 font-medium">
+										Do not have an account? Register here
+									</button>
+								</Link>
 							</form>
 						</CardContent>
 					</Card>

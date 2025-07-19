@@ -1,4 +1,4 @@
-// src/App.jsx - FIXED ErrorBoundary
+// src/App.jsx - FIXED routing structure
 import React from 'react';
 import { Provider } from 'react-redux';
 import {
@@ -12,6 +12,7 @@ import VendorLayout from './components/VendorLayout';
 import VendorLogin from './components/VendorLogin';
 import ProductDetail from './pages/ProductDetail';
 import { store } from './store';
+
 // Import components
 import AddCategory from './pages/AddCategory';
 import AddProduct from './pages/AddProduct';
@@ -21,6 +22,8 @@ import Messages from './pages/Messages';
 import Reviews from './pages/Reviews';
 import VendorDashboard from './pages/VendorDashboard';
 import VendorDetail from './pages/VendorDetail';
+import VendorDetailsForm from './pages/VendorDetailsForm';
+import VendorRegistration from './pages/VendorRegistration';
 import Views from './pages/Views';
 
 class ErrorBoundary extends React.Component {
@@ -44,44 +47,20 @@ class ErrorBoundary extends React.Component {
 	render() {
 		if (this.state.hasError) {
 			return (
-				<div
-					style={{
-						display: 'flex',
-						flexDirection: 'column',
-						alignItems: 'center',
-						justifyContent: 'center',
-						height: '100vh',
-						padding: '20px',
-						textAlign: 'center',
-					}}>
-					<h1>Something went wrong.</h1>
-					<p>Please refresh the page.</p>
-					<button
-						onClick={() => window.location.reload()}
-						style={{
-							marginTop: '20px',
-							padding: '10px 20px',
-							backgroundColor: '#3b82f6',
-							color: 'white',
-							border: 'none',
-							borderRadius: '5px',
-							cursor: 'pointer',
-						}}>
-						Refresh Page
-					</button>
-
-					{/* ✅ FIXED: Safe error display */}
-					<details
-						style={{
-							marginTop: '20px',
-							whiteSpace: 'pre-wrap',
-							maxWidth: '80%',
-						}}>
-						<summary>Error Details</summary>
-						{this.state.error && this.state.error.toString()}
-						<br />
-						{this.state.errorInfo && this.state.errorInfo.componentStack}
-					</details>
+				<div className="min-h-screen flex items-center justify-center bg-gray-50">
+					<div className="max-w-md w-full bg-white shadow-lg rounded-lg p-6">
+						<h2 className="text-lg font-semibold text-red-600 mb-4">
+							Something went wrong
+						</h2>
+						<p className="text-gray-600 mb-4">
+							An error occurred while loading the application.
+						</p>
+						<button
+							onClick={() => window.location.reload()}
+							className="w-full px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+							Please refresh the page
+						</button>
+					</div>
 				</div>
 			);
 		}
@@ -97,6 +76,16 @@ function App() {
 				<Router>
 					<Routes>
 						<Route path="/login" element={<VendorLogin />} />
+						<Route
+							path="/vendor/registration"
+							element={<VendorRegistration />}
+						/>
+						<Route
+							path="/vendor/registration/details"
+							element={<VendorDetailsForm />}
+						/>
+
+						<Route path="/products/:id" element={<ProductDetail />} />
 
 						<Route
 							path="/vendor/*"
@@ -105,18 +94,17 @@ function App() {
 									<VendorLayout>
 										<Routes>
 											<Route path="dashboard" element={<VendorDashboard />} />
-											<Route path="messages" element={<Messages />} />
-											<Route path="views" element={<Views />} />
+											<Route path="vendor-detail" element={<VendorDetail />} />
 											<Route path="add-category" element={<AddCategory />} />
 											<Route path="add-product" element={<AddProduct />} />
 											<Route
 												path="list-categories"
 												element={<ListCategories />}
 											/>
-											<Route path="/products/:id" element={<ProductDetail />} />
 											<Route path="list-products" element={<ListProducts />} />
+											<Route path="messages" element={<Messages />} />
 											<Route path="reviews" element={<Reviews />} />
-											<Route path="vendor-detail" element={<VendorDetail />} />
+											<Route path="views" element={<Views />} />
 											<Route
 												path=""
 												element={<Navigate to="dashboard" replace />}
@@ -127,11 +115,8 @@ function App() {
 							}
 						/>
 
-						{/* Default redirect */}
-						<Route
-							path="/"
-							element={<Navigate to="/vendor/dashboard" replace />}
-						/>
+						{/* ✅ Catch all redirect */}
+						<Route path="*" element={<Navigate to="/login" replace />} />
 					</Routes>
 				</Router>
 			</ErrorBoundary>

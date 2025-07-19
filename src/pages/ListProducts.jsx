@@ -232,7 +232,6 @@ const ProductEditModal = ({ product, onClose, onSave, categories }) => {
 		features: product?.features || [''],
 		tags: product?.tags || [''],
 		customizablePackages: product?.customizablePackages || false,
-		status: product?.status || 'active',
 	});
 
 	const [saving, setSaving] = useState(false);
@@ -1233,10 +1232,6 @@ const ListProducts = () => {
 
 											{/* Badges and Stats */}
 											<div className="flex flex-wrap gap-2">
-												<Badge {...statusBadge} className="text-xs">
-													{product.status || 'unknown'}
-												</Badge>
-
 												{product.rating > 0 && (
 													<Badge variant="outline" className="text-xs">
 														<Star className="w-3 h-3 mr-1 fill-current text-yellow-500" />
