@@ -100,6 +100,8 @@ export const {
 	useGetTagStatsQuery,
 	useBulkTagOperationsMutation,
 	useCompleteVendorRegistrationMutation,
+	useAdminCreateCategoryMutation,
+	useAdminDeleteCategoryMutation,
 } = baseApi;
 
 // ✅ FIXED: Update grouped auth hooks to include all auth hooks
