@@ -224,8 +224,7 @@ const apiRequest = async (
 			if (retryCount < 3) {
 				const backoffDelay = retryDelay * Math.pow(2, retryCount);
 				console.warn(
-					`Rate limited. Retrying after ${
-						backoffDelay / 1000
+					`Rate limited. Retrying after ${backoffDelay / 1000
 					} seconds... (attempt ${retryCount + 1}/3)`
 				);
 
@@ -509,9 +508,8 @@ export const vendorsAPI = {
 			if (filters.rating) queryParams.append('rating', filters.rating);
 			if (filters.search) queryParams.append('search', filters.search);
 
-			const endpoint = `/vendors${
-				queryParams.toString() ? '?' + queryParams.toString() : ''
-			}`;
+			const endpoint = `/vendors${queryParams.toString() ? '?' + queryParams.toString() : ''
+				}`;
 			const response = await apiRequest(endpoint, {}, 0, 2); // Medium priority
 
 			if (response.data?.vendors && Array.isArray(response.data.vendors)) {
@@ -987,9 +985,8 @@ export const productsAPI = {
 			if (filters.page) queryParams.append('page', filters.page);
 			if (filters.limit) queryParams.append('limit', filters.limit);
 
-			const endpoint = `/products${
-				queryParams.toString() ? '?' + queryParams.toString() : ''
-			}`;
+			const endpoint = `/products${queryParams.toString() ? '?' + queryParams.toString() : ''
+				}`;
 			const response = await apiRequest(endpoint, {}, 0, 2);
 
 			if (response.data?.products) {

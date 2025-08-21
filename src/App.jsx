@@ -25,6 +25,7 @@ import VendorDetail from './pages/VendorDetail';
 import VendorDetailsForm from './pages/VendorDetailsForm';
 import VendorRegistration from './pages/VendorRegistration';
 import Views from './pages/Views';
+import AddPost from './pages/AddPost';
 
 class ErrorBoundary extends React.Component {
 	constructor(props) {
@@ -93,6 +94,7 @@ function App() {
 								<AuthGuard>
 									<VendorLayout>
 										<Routes>
+											<Route path='posts' element={<AddPost/>} />
 											<Route path="dashboard" element={<VendorDashboard />} />
 											<Route path="vendor-detail" element={<VendorDetail />} />
 											<Route path="add-category" element={<AddCategory />} />
