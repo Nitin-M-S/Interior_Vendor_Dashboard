@@ -418,9 +418,8 @@ export const baseApi = createApi({
 						queryParams.append(key, value);
 					}
 				});
-				return `/vendors${
-					queryParams.toString() ? '?' + queryParams.toString() : ''
-				}`;
+				return `/vendors${queryParams.toString() ? '?' + queryParams.toString() : ''
+					}`;
 			},
 			transformResponse: (response) => {
 				if (response.data?.vendors) {
@@ -779,9 +778,8 @@ export const baseApi = createApi({
 						queryParams.append(key, value);
 					}
 				});
-				return `/products${
-					queryParams.toString() ? '?' + queryParams.toString() : ''
-				}`;
+				return `/products${queryParams.toString() ? '?' + queryParams.toString() : ''
+					}`;
 			},
 			transformResponse: (response) => {
 				if (response.data?.products) {
@@ -812,14 +810,14 @@ export const baseApi = createApi({
 		createProduct: builder.mutation({
 			query: ({ productData, images = {} }) => {
 				const formData = new FormData();
+
+				// Append productData fields
 				Object.entries(productData).forEach(([key, value]) => {
 					if (value !== null && value !== undefined) {
 						if (key === 'priceRange' && typeof value === 'object') {
-							formData.append('priceRange.min', value.min);
-							formData.append('priceRange.max', value.max);
-							if (value.currency) {
-								formData.append('priceRange.currency', value.currency);
-							}
+							if (value.min !== undefined) formData.append('priceRange[min]', value.min);
+							if (value.max !== undefined) formData.append('priceRange[max]', value.max);
+							if (value.currency) formData.append('priceRange[currency]', value.currency);
 						} else if (Array.isArray(value)) {
 							value.forEach((item, index) => {
 								formData.append(`${key}[${index}]`, item);
@@ -830,12 +828,15 @@ export const baseApi = createApi({
 					}
 				});
 
+				// Append thumbnail
 				if (images.thumbnail) {
 					formData.append('thumbnail', images.thumbnail);
 				}
+
+				// Append gallery (mixed images and videos)
 				if (images.gallery && images.gallery.length > 0) {
-					Array.from(images.gallery).forEach((img) => {
-						formData.append('gallery', img);
+					Array.from(images.gallery).forEach((file) => {
+						formData.append('gallery', file);
 					});
 				}
 
@@ -843,18 +844,18 @@ export const baseApi = createApi({
 					url: '/products',
 					method: 'POST',
 					body: formData,
-					// ✅ REMOVED: formData: true (invalid option)
+					// Important: do NOT set Content-Type header explicitly; browser will do it
 				};
 			},
-			// ✅ ENHANCED: Invalidate more comprehensive tags
 			invalidatesTags: [
 				'Product',
 				'MyProduct',
 				'TopProduct',
-				'VendorDashboard', // Dashboard shows product counts
-				'VendorAnalytics', // Analytics include product data
+				'VendorDashboard',
+				'VendorAnalytics',
 			],
 		}),
+
 
 		// ✅ FIXED: Remove invalid formData option
 		updateProduct: builder.mutation({

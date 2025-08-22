@@ -109,15 +109,22 @@ const AddProduct = () => {
 			max: '',
 		},
 		consultationFee: '',
+		thumbnailImage: '',
+		gallery: [''],
 		features: [''],
 		tags: [], // ✅ CHANGED: Now an array of selected tag strings
 		customizablePackages: false,
+		status: ''
 	});
 
 	const [thumbnailImage, setThumbnailImage] = useState(null);
 	const [thumbnailPreview, setThumbnailPreview] = useState(null);
-	const [galleryImages, setGalleryImages] = useState([]);
+	// const [galleryImages, setGalleryImages] = useState([]);
 	const [galleryPreviews, setGalleryPreviews] = useState([]);
+	const [galleryFiles, setGalleryFiles] = useState([]);
+	// const [galleryPreviews, setGalleryPreviews] = useState([]);
+
+
 	const [formError, setFormError] = useState('');
 	const [notification, setNotification] = useState(null);
 
@@ -186,7 +193,6 @@ const AddProduct = () => {
 		}));
 	};
 
-	// ✅ NEW: Clear all tags
 	const clearAllTags = () => {
 		setFormData((prev) => ({
 			...prev,
@@ -194,7 +200,6 @@ const AddProduct = () => {
 		}));
 	};
 
-	// Handle thumbnail image upload
 	const handleThumbnailUpload = (e) => {
 		const file = e.target.files[0];
 		if (file) {
@@ -219,46 +224,53 @@ const AddProduct = () => {
 		}
 	};
 
-	// Handle gallery images upload
 	const handleGalleryUpload = (e) => {
 		const files = Array.from(e.target.files);
 		if (files.length === 0) return;
 
-		if (galleryImages.length + files.length > 10) {
-			setFormError('Maximum 10 gallery images allowed.');
+		if (galleryFiles.length + files.length > 10) {
+			setFormError('Maximum 10 gallery items allowed.');
 			return;
 		}
 
 		for (let file of files) {
-			if (file.size > 5 * 1024 * 1024) {
-				setFormError(
-					'One or more gallery images are too large. Maximum size is 5MB per image.'
-				);
+			if (
+				!file.type.startsWith('image/') &&
+				!file.type.startsWith('video/')
+			) {
+				setFormError('Please select only image or video files for gallery.');
 				return;
 			}
-			if (!file.type.startsWith('image/')) {
-				setFormError('Please select only valid image files for gallery.');
+			if (file.size > 100 * 1024 * 1024) {
+				setFormError('Each gallery item must be under 100MB.');
 				return;
 			}
 		}
 
-		setGalleryImages((prev) => [...prev, ...files]);
+		setGalleryFiles((prev) => [...prev, ...files]);
 		setFormError('');
 
 		files.forEach((file) => {
 			const reader = new FileReader();
 			reader.onload = (e) => {
-				setGalleryPreviews((prev) => [...prev, e.target.result]);
+				setGalleryPreviews((prev) => [
+					...prev,
+					{ type: file.type.startsWith('image/') ? 'image' : 'video', url: e.target.result }
+				]);
 			};
-			reader.readAsDataURL(file);
+			if (file.type.startsWith('image/')) {
+				reader.readAsDataURL(file);
+			} else if (file.type.startsWith('video/')) {
+				reader.readAsDataURL(file);
+			}
 		});
 	};
 
-	// Remove gallery image
-	const removeGalleryImage = (index) => {
-		setGalleryImages((prev) => prev.filter((_, i) => i !== index));
+	const removeGalleryItem = (index) => {
+		setGalleryFiles((prev) => prev.filter((_, i) => i !== index));
 		setGalleryPreviews((prev) => prev.filter((_, i) => i !== index));
 	};
+
 
 	// Remove thumbnail image
 	const removeThumbnailImage = () => {
@@ -342,51 +354,138 @@ const AddProduct = () => {
 		return true;
 	};
 
-	// ✅ FIXED: Proper form submission
+	// // ✅ FIXED: Proper form submission
+	// const handleSubmit = async () => {
+	// 	if (!validateForm()) return;
+
+	// 	try {
+	// 		setFormError('');
+
+	// 		console.log('🔍 Form validation passed');
+	// 		console.log('🔍 Selected Category:', formData.category);
+	// 		console.log('🔍 Selected Tags:', formData.tags);
+
+	// 		// ✅ FIXED: Prepare product data exactly as backend expects
+	// 		const productData = {
+	// 			name: formData.name.trim(),
+	// 			category: formData.category,
+	// 			shortDescription: formData.shortDescription.trim(),
+	// 			vendorId: vendor._id,
+	// 			vendorName: vendor.name,
+	// 			fullDescription: formData.fullDescription.trim(),
+	// 			priceRange: {
+	// 				min: parseFloat(formData.priceRange.min),
+	// 				max: parseFloat(formData.priceRange.max),
+	// 			},
+	// 			consultationFee: formData.consultationFee
+	// 				? parseFloat(formData.consultationFee)
+	// 				: 0,
+	// 			features: formData.features.filter((item) => item.trim()),
+	// 			tags: formData.tags, // ✅ FIXED: Now sends array of selected tags
+	// 			customizablePackages: formData.customizablePackages,
+	// 			status: 'active',
+	// 		};
+
+	// 		console.log('🔍 Submitting Product Data:', productData);
+	// 		console.log('✅ Product created successfully:', result);
+
+	// 		// Prepare images
+	// 		const images = {
+	// 			thumbnail: thumbnailImage,
+	// 			gallery: galleryImages,
+	// 		};
+
+	// 		// Create product
+	// 		const result = await createProduct({
+	// 			productData,
+	// 			images,
+	// 		}).unwrap();
+
+	// 		console.log('✅ Product created successfully:', result);
+
+	// 		addNotification({
+	// 			type: 'success',
+	// 			message: 'Product/Service created successfully!',
+	// 			duration: 3000,
+	// 		});
+
+	// 		// Reset form and navigate
+	// 		resetForm();
+	// 		setTimeout(() => {
+	// 			navigate('/vendor/list-products');
+	// 		}, 1500);
+	// 	} catch (error) {
+	// 		console.error('❌ Failed to create product:', error);
+
+	// 		// Handle error response formats
+	// 		if (error.data?.errors) {
+	// 			let errorMessages;
+
+	// 			if (Array.isArray(error.data.errors)) {
+	// 				if (typeof error.data.errors[0] === 'string') {
+	// 					errorMessages = error.data.errors.join('\n');
+	// 				} else {
+	// 					errorMessages = error.data.errors
+	// 						.map((err) => {
+	// 							const field =
+	// 								err.field || err.path || err.param || 'Unknown field';
+	// 							const message = err.message || err.msg || 'Unknown error';
+	// 							return `${field}: ${message}`;
+	// 						})
+	// 						.join('\n');
+	// 				}
+	// 			} else {
+	// 				errorMessages = 'Validation failed';
+	// 			}
+
+	// 			setFormError(`Validation errors:\n${errorMessages}`);
+	// 		} else if (error.data?.validationDetails) {
+	// 			const errorMessages = error.data.validationDetails
+	// 				.map((err) => {
+	// 					const field = err.field || err.path || err.param || 'Unknown field';
+	// 					const message = err.message || err.msg || 'Unknown error';
+	// 					return `${field}: ${message}`;
+	// 				})
+	// 				.join('\n');
+	// 			setFormError(`Validation errors:\n${errorMessages}`);
+	// 		} else {
+	// 			setFormError(
+	// 				error.data?.message || 'Failed to create product. Please try again.'
+	// 			);
+	// 		}
+	// 	}
+	// };
 	const handleSubmit = async () => {
 		if (!validateForm()) return;
 
 		try {
-			setFormError('');
-
-			console.log('🔍 Form validation passed');
-			console.log('🔍 Selected Category:', formData.category);
-			console.log('🔍 Selected Tags:', formData.tags);
-
-			// ✅ FIXED: Prepare product data exactly as backend expects
 			const productData = {
 				name: formData.name.trim(),
 				category: formData.category,
 				shortDescription: formData.shortDescription.trim(),
-				vendorId: vendor._id,
-				vendorName: vendor.name,
 				fullDescription: formData.fullDescription.trim(),
 				priceRange: {
-					min: parseFloat(formData.priceRange.min),
-					max: parseFloat(formData.priceRange.max),
+					min: formData.priceRange.min,
+					max: formData.priceRange.max,
+					currency: "INR"
 				},
-				consultationFee: formData.consultationFee
-					? parseFloat(formData.consultationFee)
-					: 0,
+				consultationFee: formData.consultationFee || 0,
 				features: formData.features.filter((item) => item.trim()),
-				tags: formData.tags, // ✅ FIXED: Now sends array of selected tags
+				tags: formData.tags,
 				customizablePackages: formData.customizablePackages,
-				status: 'active',
+				status: 'active'
 			};
 
-			console.log('🔍 Submitting Product Data:', productData);
+			console.log('🔍 Submitting Product Data:', productData, thumbnailImage, galleryFiles);
 
-			// Prepare images
-			const images = {
-				thumbnail: thumbnailImage,
-				gallery: galleryImages,
-			};
-
-			// Create product
 			const result = await createProduct({
 				productData,
-				images,
+				images: {
+					thumbnail: thumbnailImage,
+					gallery: galleryFiles,
+				},
 			}).unwrap();
+
 
 			console.log('✅ Product created successfully:', result);
 
@@ -396,14 +495,10 @@ const AddProduct = () => {
 				duration: 3000,
 			});
 
-			// Reset form and navigate
 			resetForm();
-			setTimeout(() => {
-				navigate('/vendor/list-products');
-			}, 1500);
-		} catch (error) {
-			console.error('❌ Failed to create product:', error);
+			setTimeout(() => navigate('/vendor/list-products'), 1500);
 
+		} catch (error) {
 			// Handle error response formats
 			if (error.data?.errors) {
 				let errorMessages;
@@ -424,7 +519,6 @@ const AddProduct = () => {
 				} else {
 					errorMessages = 'Validation failed';
 				}
-
 				setFormError(`Validation errors:\n${errorMessages}`);
 			} else if (error.data?.validationDetails) {
 				const errorMessages = error.data.validationDetails
@@ -437,11 +531,13 @@ const AddProduct = () => {
 				setFormError(`Validation errors:\n${errorMessages}`);
 			} else {
 				setFormError(
-					error.data?.message || 'Failed to create product. Please try again.'
+					error.data?.message || 'Failed to create product. Please try again.',
+					error
 				);
 			}
 		}
-	};
+	}
+
 
 	// Reset form
 	const resetForm = () => {
@@ -458,7 +554,7 @@ const AddProduct = () => {
 		});
 		setThumbnailImage(null);
 		setThumbnailPreview(null);
-		setGalleryImages([]);
+		// setGalleryImages([]);
 		setGalleryPreviews([]);
 		setFormError('');
 
@@ -526,11 +622,10 @@ const AddProduct = () => {
 			{/* Notification */}
 			{notification && (
 				<div
-					className={`p-4 rounded-md ${
-						notification.type === 'success'
-							? 'bg-green-50 text-green-800 border border-green-200'
-							: 'bg-red-50 text-red-800 border border-red-200'
-					}`}>
+					className={`p-4 rounded-md ${notification.type === 'success'
+						? 'bg-green-50 text-green-800 border border-green-200'
+						: 'bg-red-50 text-red-800 border border-red-200'
+						}`}>
 					<p className="text-sm font-medium">{notification.message}</p>
 				</div>
 			)}
@@ -769,11 +864,12 @@ const AddProduct = () => {
 										ref={galleryInputRef}
 										id="gallery"
 										type="file"
-										accept="image/*"
+										accept="image/*,video/*"
 										multiple
 										onChange={handleGalleryUpload}
 										className="flex-1"
 									/>
+
 									<Button
 										type="button"
 										variant="outline"
@@ -783,28 +879,38 @@ const AddProduct = () => {
 										Add Images
 									</Button>
 								</div>
-
 								{galleryPreviews.length > 0 && (
 									<div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-										{galleryPreviews.map((preview, index) => (
+										{galleryPreviews.map((item, index) => (
 											<div key={index} className="relative">
-												<img
-													src={preview}
-													alt={`Gallery ${index + 1}`}
-													className="h-24 w-24 object-cover rounded-lg border"
-												/>
+												{item.type === 'image' ? (
+													<img
+														src={item.url}
+														alt={`Gallery ${index + 1}`}
+														className="h-24 w-24 object-cover rounded-lg border"
+													/>
+												) : (
+													<video
+														src={item.url}
+														className="h-24 w-24 object-cover rounded-lg border"
+														controls
+													/>
+												)}
+
 												<Button
 													type="button"
 													variant="outline"
 													size="sm"
 													className="absolute top-1 right-1"
-													onClick={() => removeGalleryImage(index)}>
+													onClick={() => removeGalleryItem(index)}
+												>
 													<X className="w-3 h-3" />
 												</Button>
 											</div>
 										))}
 									</div>
 								)}
+
 							</div>
 						</div>
 					</div>
@@ -883,11 +989,10 @@ const AddProduct = () => {
 							{availableTags.map((tag) => (
 								<div
 									key={tag}
-									className={`flex items-center space-x-2 p-2 rounded-lg cursor-pointer transition-colors ${
-										formData.tags.includes(tag)
-											? 'bg-blue-100 border-blue-300'
-											: 'bg-gray-50 hover:bg-gray-100 border-gray-200'
-									} border`}
+									className={`flex items-center space-x-2 p-2 rounded-lg cursor-pointer transition-colors ${formData.tags.includes(tag)
+										? 'bg-blue-100 border-blue-300'
+										: 'bg-gray-50 hover:bg-gray-100 border-gray-200'
+										} border`}
 									onClick={() => handleTagToggle(tag)}>
 									<input
 										type="checkbox"
