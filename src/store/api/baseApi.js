@@ -1,4 +1,3 @@
-// store/api/baseApi.js
 
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import {
@@ -10,7 +9,6 @@ import {
 import { auth, googleProvider } from '../../firebase/config';
 import { loginSuccess, logout as logoutAction } from '../slices/authSlice';
 
-// Rate limiting queue implementation
 class RequestQueue {
 	constructor() {
 		this.queue = [];
@@ -69,7 +67,6 @@ class RequestQueue {
 		this.processing = false;
 	}
 }
-
 const requestQueue = new RequestQueue();
 
 // Cloudinary helpers
@@ -196,7 +193,7 @@ export const baseApi = createApi({
 	],
 
 	endpoints: (builder) => ({
-		// ============= AUTH ENDPOINTS =============
+		// ============= AUTH ENDPOINTS ===============
 		registerWithEmail: builder.mutation({
 			queryFn: async (userData, { dispatch }) => {
 				try {

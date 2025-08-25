@@ -1,4 +1,4 @@
-// src/App.jsx - FIXED routing structure
+
 import React from 'react';
 import { Provider } from 'react-redux';
 import {
@@ -94,7 +94,7 @@ function App() {
 								<AuthGuard>
 									<VendorLayout>
 										<Routes>
-											<Route path='posts' element={<AddPost/>} />
+											<Route path='posts' element={<AddPost />} />
 											<Route path="dashboard" element={<VendorDashboard />} />
 											<Route path="vendor-detail" element={<VendorDetail />} />
 											<Route path="add-category" element={<AddCategory />} />
