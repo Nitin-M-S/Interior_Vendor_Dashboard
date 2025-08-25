@@ -281,7 +281,6 @@ const AddProduct = () => {
 		}
 	};
 
-	// Enhanced form validation
 	const validateForm = () => {
 		setFormError('');
 
@@ -354,107 +353,6 @@ const AddProduct = () => {
 		return true;
 	};
 
-	// // ✅ FIXED: Proper form submission
-	// const handleSubmit = async () => {
-	// 	if (!validateForm()) return;
-
-	// 	try {
-	// 		setFormError('');
-
-	// 		console.log('🔍 Form validation passed');
-	// 		console.log('🔍 Selected Category:', formData.category);
-	// 		console.log('🔍 Selected Tags:', formData.tags);
-
-	// 		// ✅ FIXED: Prepare product data exactly as backend expects
-	// 		const productData = {
-	// 			name: formData.name.trim(),
-	// 			category: formData.category,
-	// 			shortDescription: formData.shortDescription.trim(),
-	// 			vendorId: vendor._id,
-	// 			vendorName: vendor.name,
-	// 			fullDescription: formData.fullDescription.trim(),
-	// 			priceRange: {
-	// 				min: parseFloat(formData.priceRange.min),
-	// 				max: parseFloat(formData.priceRange.max),
-	// 			},
-	// 			consultationFee: formData.consultationFee
-	// 				? parseFloat(formData.consultationFee)
-	// 				: 0,
-	// 			features: formData.features.filter((item) => item.trim()),
-	// 			tags: formData.tags, // ✅ FIXED: Now sends array of selected tags
-	// 			customizablePackages: formData.customizablePackages,
-	// 			status: 'active',
-	// 		};
-
-	// 		console.log('🔍 Submitting Product Data:', productData);
-	// 		console.log('✅ Product created successfully:', result);
-
-	// 		// Prepare images
-	// 		const images = {
-	// 			thumbnail: thumbnailImage,
-	// 			gallery: galleryImages,
-	// 		};
-
-	// 		// Create product
-	// 		const result = await createProduct({
-	// 			productData,
-	// 			images,
-	// 		}).unwrap();
-
-	// 		console.log('✅ Product created successfully:', result);
-
-	// 		addNotification({
-	// 			type: 'success',
-	// 			message: 'Product/Service created successfully!',
-	// 			duration: 3000,
-	// 		});
-
-	// 		// Reset form and navigate
-	// 		resetForm();
-	// 		setTimeout(() => {
-	// 			navigate('/vendor/list-products');
-	// 		}, 1500);
-	// 	} catch (error) {
-	// 		console.error('❌ Failed to create product:', error);
-
-	// 		// Handle error response formats
-	// 		if (error.data?.errors) {
-	// 			let errorMessages;
-
-	// 			if (Array.isArray(error.data.errors)) {
-	// 				if (typeof error.data.errors[0] === 'string') {
-	// 					errorMessages = error.data.errors.join('\n');
-	// 				} else {
-	// 					errorMessages = error.data.errors
-	// 						.map((err) => {
-	// 							const field =
-	// 								err.field || err.path || err.param || 'Unknown field';
-	// 							const message = err.message || err.msg || 'Unknown error';
-	// 							return `${field}: ${message}`;
-	// 						})
-	// 						.join('\n');
-	// 				}
-	// 			} else {
-	// 				errorMessages = 'Validation failed';
-	// 			}
-
-	// 			setFormError(`Validation errors:\n${errorMessages}`);
-	// 		} else if (error.data?.validationDetails) {
-	// 			const errorMessages = error.data.validationDetails
-	// 				.map((err) => {
-	// 					const field = err.field || err.path || err.param || 'Unknown field';
-	// 					const message = err.message || err.msg || 'Unknown error';
-	// 					return `${field}: ${message}`;
-	// 				})
-	// 				.join('\n');
-	// 			setFormError(`Validation errors:\n${errorMessages}`);
-	// 		} else {
-	// 			setFormError(
-	// 				error.data?.message || 'Failed to create product. Please try again.'
-	// 			);
-	// 		}
-	// 	}
-	// };
 	const handleSubmit = async () => {
 		if (!validateForm()) return;
 

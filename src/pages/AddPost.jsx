@@ -9,8 +9,8 @@ import {
     useGetVendorProfileQuery,
 } from '../store/api';
 
-const API_BASE_URL = 'http://localhost:5001/api/posts';
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api'
+
 // console.log(BASE_URL);
 
 const AddPost = () => {
@@ -83,17 +83,17 @@ const AddPost = () => {
         setError("")
     }, [vendor]);
 
-
-
-
     const onVideoChange = (e) => {
+
         const file = e.target.files[0];
         if (file && file.type.startsWith('video/')) {
             setVideoFile(file);
             setError('');
+           
             const url = URL.createObjectURL(file);
             setVideoPreview(url);
-        } else {
+        } 
+        else {
             setError('Please select a valid video file');
             setVideoFile(null);
             setVideoPreview(null);
@@ -103,6 +103,7 @@ const AddPost = () => {
     const handleUpload = async (e) => {
 
         e.preventDefault();
+
         if (!videoFile) {
             setError('Please select a video file to upload');
             return;
@@ -113,13 +114,14 @@ const AddPost = () => {
         }
         setUploading(true);
         setError('');
+
         try {
             const formData = new FormData();
             formData.append('video', videoFile);
             formData.append('caption', caption);
             formData.append('vendorId', vendor._id);
 
-            const res = await axiosInstance.post(API_BASE_URL, formData, {
+            const res = await axiosInstance.post(BASE_URL, formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
 
@@ -128,7 +130,9 @@ const AddPost = () => {
             setVideoFile(null);
             setVideoPreview(null);
             if (fileInputRef.current) fileInputRef.current.value = '';
-        } catch (error) {
+        
+        } 
+        catch (error) {
             setError(error.response?.data?.message || 'Upload failed');
         } finally {
             setUploading(false);
@@ -137,7 +141,7 @@ const AddPost = () => {
 
     const likePost = async (id) => {
         try {
-            const res = await axiosInstance.patch(`${API_BASE_URL}/${id}/like`);
+            const res = await axiosInstance.patch(`${BASE_URL}/${id}/like`);
             const updatedPost = res.data.data.post;
             setPosts((prev) => prev.map((p) => (p._id === id ? updatedPost : p)));
         } catch (err) {

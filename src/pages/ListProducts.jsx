@@ -319,6 +319,8 @@ const ProductEditModal = ({ product, onClose, onSave, categories }) => {
 
 			await onSave(product._id, updateData);
 			onClose();
+			console.log("Product updated successfully!");
+			
 		} catch (err) {
 			setError(err.message || 'Failed to update product');
 		} finally {
@@ -560,6 +562,7 @@ const ProductEditModal = ({ product, onClose, onSave, categories }) => {
 		</div>
 	);
 };
+
 
 // Main ListProducts Component
 const ListProducts = () => {
@@ -941,6 +944,7 @@ const ListProducts = () => {
 			</div>
 		);
 	}
+console.log(sortedProducts);
 
 	return (
 		<div className="space-y-6">
@@ -1198,7 +1202,7 @@ const ListProducts = () => {
 											{product.imageUrl ? (
 												<div className="w-full h-48 rounded-lg overflow-hidden bg-gray-100">
 													<img
-														src={product.imageUrl}
+														src={product.thumbnailImage.url}
 														alt={product.name}
 														className="w-full h-full object-cover hover:scale-105 transition-transform duration-200"
 														onError={(e) => {

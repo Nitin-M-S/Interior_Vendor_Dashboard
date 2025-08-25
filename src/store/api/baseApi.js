@@ -88,7 +88,7 @@ export const getCloudinaryUrl = (publicId, options = {}) => {
 // Base query with authentication and rate limiting
 const baseQuery = fetchBaseQuery({
 	baseUrl: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api',
-	prepareHeaders: (headers, { getState }) => {
+	prepareHeaders: (headers) => {
 		const token = localStorage.getItem('token');
 		if (token) {
 			headers.set('authorization', `Bearer ${token}`);
@@ -121,49 +121,228 @@ const baseQueryWithRetry = async (args, api, extraOptions) => {
 	}
 };
 
+// const processMedia = (product) => {
+// 	if (!product) return product;
+
+// 	const productObj = product.toObject ? product.toObject() : product;
+
+// 	const mediaOptions = {
+// 		width: 300,
+// 		height: 533,
+// 		crop: 'fill',
+// 		quality: 'auto',
+// 		fetch_format: 'auto',
+// 	};
+
+
+// 	if (productObj.thumbnailImage) {
+// 		if (typeof productObj.thumbnailImage === 'string') {
+// 			if (productObj.thumbnailImage.startsWith('http')) {
+// 				productObj.processedThumbnail = productObj.thumbnailImage;
+// 			} else if (
+// 				productObj.thumbnailImage.includes('/') &&
+// 				!productObj.thumbnailImage.includes('.')
+// 			) {
+// 				productObj.processedThumbnail = getImageUrl(productObj.thumbnailImage, mediaOptions);
+// 			} else {
+// 				const publicId = productObj.thumbnailImage.replace(/\.[^/.]+$/, '');
+// 				productObj.processedThumbnail = getImageUrl(`products/${publicId}`, mediaOptions);
+// 			}
+// 		}
+// 		else if (productObj.thumbnailImage.url) {
+// 			if (productObj.thumbnailImage.public_id) {
+// 				productObj.processedThumbnail = getImageUrl(productObj.thumbnailImage.public_id, mediaOptions);
+// 			} else {
+// 				productObj.processedThumbnail = productObj.thumbnailImage.url;
+// 			}
+// 		}
+// 	}
+
+// 	if (productObj.gallery && Array.isArray(productObj.gallery)) {
+// 		productObj.processedGallery = productObj.gallery.map((media) => {
+// 			if (typeof media === 'string') {
+// 				if (media.startsWith('http')) {
+// 					return { type: 'image', url: media };
+// 				} else if (media.includes('/') && !media.includes('.')) {
+// 					return { type: 'image', url: getImageUrl(media, mediaOptions) };
+// 				} else {
+// 					const publicId = media.replace(/\.[^/.]+$/, '');
+// 					return { type: 'image', url: getImageUrl(`products/gallery/${publicId}`, mediaOptions) };
+// 				}
+// 			}
+// 			if (typeof media === 'object' && media.url) {
+// 				if (media.type === 'video') {
+// 					return {
+// 						type: 'video',
+// 						url: getVideoUrl(media.public_id, mediaOptions),
+// 						width: mediaOptions.width,
+// 						height: mediaOptions.height,
+// 						poster: media.thumbnailUrl
+// 							? getImageUrl(media.thumbnailUrl, mediaOptions)
+// 							: getImageUrl(media.public_id, mediaOptions),
+// 					};
+// 				}
+// 				return {
+// 					type: 'image',
+// 					url: getImageUrl(media.public_id, mediaOptions),
+// 				};
+// 			}
+// 			return { type: 'image', url: media };
+// 		});
+// 	}
+
+// 	return productObj;
+// };
+
+
 // In your baseApi.js file
+// export const processProductsWithImages = (products) => {
+// 	if (!Array.isArray(products)) return [];
+// 	return products.map((product) => ({
+// 		...product,
+
+// 		imageUrl:
+// 			product.imageUrl ||
+// 			getCloudinaryUrl(product.thumbnailImage, {
+// 				transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+// 			}),
+// 		galleryUrls:
+// 			product.galleryUrls ||
+// 			product.galleryImages?.map((publicId) =>
+// 				getCloudinaryUrl(publicId, {
+// 					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+// 				})
+// 			) ||
+// 			[],
+// 		originalThumbnail: product.thumbnailImage,
+// 		originalGallery: product.galleryImages,
+// 	}));
+// };
+
 export const processProductsWithImages = (products) => {
 	if (!Array.isArray(products)) return [];
-	return products.map((product) => ({
-		...product,
 
-		imageUrl:
-			product.imageUrl ||
-			getCloudinaryUrl(product.thumbnailImage, {
-				transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-			}),
-		galleryUrls:
-			product.galleryUrls ||
-			product.galleryImages?.map((publicId) =>
-				getCloudinaryUrl(publicId, {
+	return products.map((product) => {
+		let imageUrl = '';
+		if (!product.imageUrl) {
+			if (typeof product.thumbnailImage === 'string') {
+				imageUrl = getCloudinaryUrl(product.thumbnailImage, {
 					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-				})
-			) ||
-			[],
-		originalThumbnail: product.thumbnailImage,
-		originalGallery: product.galleryImages,
-	}));
+				});
+			} else if (product.thumbnailImage && typeof product.thumbnailImage === 'object') {
+				if (product.thumbnailImage.public_id) {
+					imageUrl = getCloudinaryUrl(product.thumbnailImage.public_id, {
+						transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+					});
+				} else if (product.thumbnailImage.url) {
+					imageUrl = product.thumbnailImage.url;
+				}
+			}
+		} else {
+			imageUrl = product.imageUrl;
+		}
+
+		let galleryUrls = [];
+		const galleryItems = product.galleryImages || product.gallery || [];
+
+		if (Array.isArray(galleryItems)) {
+			galleryUrls = galleryItems.map((media) => {
+				if (typeof media === 'string') {
+					return getCloudinaryUrl(media, {
+						transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+					});
+				}
+				if (media && typeof media === 'object') {
+					if (media.type === 'video' && media.public_id) {
+						// For videos use a separate function or same with video transforms
+						return getCloudinaryUrl(media.public_id, {
+							resource_type: 'video',
+							transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+						});
+					}
+					if (media.public_id) {
+						// Image object with public_id
+						return getCloudinaryUrl(media.public_id, {
+							transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+						});
+					}
+					if (media.url) {
+						// fallback use raw url
+						return media.url;
+					}
+				}
+				return ''; // fallback empty string if no valid URL
+			}).filter(Boolean);
+		}
+
+		return {
+			...product,
+			imageUrl,
+			galleryUrls,
+		};
+	});
 };
+
+
+// export const processVendorsWithImages = (vendors) => {
+// 	if (!Array.isArray(vendors)) return [];
+// 	return vendors.map((vendor) => ({
+// 		...vendor,
+// 		profileImageUrl: getCloudinaryUrl(vendor.images?.profileImage, {
+// 			transforms: 'w_300,h_300,c_fill,q_auto,f_auto',
+// 		}),
+// 		coverImageUrl: getCloudinaryUrl(vendor.images?.coverImage, {
+// 			transforms: 'w_800,h_400,c_fill,q_auto,f_auto',
+// 		}),
+// 		portfolioUrls:
+// 			vendor.images?.portfolio?.map((img) =>
+// 				getCloudinaryUrl(img, {
+// 					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
+// 				})
+// 			) || [],
+// 		originalImages: vendor.images,
+// 	}));
+// };
 
 export const processVendorsWithImages = (vendors) => {
 	if (!Array.isArray(vendors)) return [];
+
+	const resolveImageUrl = (image) => {
+		if (!image) return '';
+		if (typeof image === 'string') return getCloudinaryUrl(image, { transforms: '' });
+		if (typeof image === 'object') {
+			// Use public_id if exists first
+			if (image.public_id) return getCloudinaryUrl(image.public_id, { transforms: '' });
+			if (image.url) return image.url;
+		}
+		return '';
+	};
+
 	return vendors.map((vendor) => ({
 		...vendor,
-		profileImageUrl: getCloudinaryUrl(vendor.images?.profileImage, {
-			transforms: 'w_300,h_300,c_fill,q_auto,f_auto',
-		}),
-		coverImageUrl: getCloudinaryUrl(vendor.images?.coverImage, {
-			transforms: 'w_800,h_400,c_fill,q_auto,f_auto',
-		}),
+		profileImageUrl: resolveImageUrl(vendor.images?.profileImage)
+			? getCloudinaryUrl(resolveImageUrl(vendor.images.profileImage), {
+				transforms: 'w_300,h_300,c_fill,q_auto,f_auto',
+			})
+			: '',
+		coverImageUrl: resolveImageUrl(vendor.images?.coverImage)
+			? getCloudinaryUrl(resolveImageUrl(vendor.images.coverImage), {
+				transforms: 'w_800,h_400,c_fill,q_auto,f_auto',
+			})
+			: '',
 		portfolioUrls:
-			vendor.images?.portfolio?.map((img) =>
-				getCloudinaryUrl(img, {
-					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-				})
-			) || [],
+			Array.isArray(vendor.images?.portfolio)
+				? vendor.images.portfolio.map((img) =>
+					getCloudinaryUrl(
+						typeof img === 'string' ? img : (img.public_id || img.url || ''),
+						{ transforms: 'w_400,h_300,c_fill,q_auto,f_auto' }
+					)
+				)
+				: [],
 		originalImages: vendor.images,
 	}));
 };
+
 
 // ✅ SINGLE API SLICE WITH ALL ENDPOINTS
 export const baseApi = createApi({
