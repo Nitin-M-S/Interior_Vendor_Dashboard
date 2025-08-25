@@ -124,12 +124,12 @@ const VendorSidebar = ({ isOpen, setIsOpen }) => {
 			href: '/vendor/add-product',
 			icon: Package,
 		},
-		{
-			title: 'List Categories',
-			href: '/vendor/list-categories',
-			icon: List,
-			badge: stats.totalCategories > 0 ? stats.totalCategories : null,
-		},
+		// {
+		// 	title: 'List Categories',
+		// 	href: '/vendor/list-categories',
+		// 	icon: List,
+		// 	badge: stats.totalCategories > 0 ? stats.totalCategories : null,
+		// },
 		{
 			title: 'List Products',
 			href: '/vendor/list-products',
