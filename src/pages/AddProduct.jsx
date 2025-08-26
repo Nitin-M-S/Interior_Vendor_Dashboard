@@ -112,7 +112,7 @@ const AddProduct = () => {
 		thumbnailImage: '',
 		gallery: [''],
 		features: [''],
-		tags: [], // ✅ CHANGED: Now an array of selected tag strings
+		tags: [], 
 		customizablePackages: false,
 		status: ''
 	});

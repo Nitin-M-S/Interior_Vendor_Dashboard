@@ -121,104 +121,6 @@ const baseQueryWithRetry = async (args, api, extraOptions) => {
 	}
 };
 
-// const processMedia = (product) => {
-// 	if (!product) return product;
-
-// 	const productObj = product.toObject ? product.toObject() : product;
-
-// 	const mediaOptions = {
-// 		width: 300,
-// 		height: 533,
-// 		crop: 'fill',
-// 		quality: 'auto',
-// 		fetch_format: 'auto',
-// 	};
-
-
-// 	if (productObj.thumbnailImage) {
-// 		if (typeof productObj.thumbnailImage === 'string') {
-// 			if (productObj.thumbnailImage.startsWith('http')) {
-// 				productObj.processedThumbnail = productObj.thumbnailImage;
-// 			} else if (
-// 				productObj.thumbnailImage.includes('/') &&
-// 				!productObj.thumbnailImage.includes('.')
-// 			) {
-// 				productObj.processedThumbnail = getImageUrl(productObj.thumbnailImage, mediaOptions);
-// 			} else {
-// 				const publicId = productObj.thumbnailImage.replace(/\.[^/.]+$/, '');
-// 				productObj.processedThumbnail = getImageUrl(`products/${publicId}`, mediaOptions);
-// 			}
-// 		}
-// 		else if (productObj.thumbnailImage.url) {
-// 			if (productObj.thumbnailImage.public_id) {
-// 				productObj.processedThumbnail = getImageUrl(productObj.thumbnailImage.public_id, mediaOptions);
-// 			} else {
-// 				productObj.processedThumbnail = productObj.thumbnailImage.url;
-// 			}
-// 		}
-// 	}
-
-// 	if (productObj.gallery && Array.isArray(productObj.gallery)) {
-// 		productObj.processedGallery = productObj.gallery.map((media) => {
-// 			if (typeof media === 'string') {
-// 				if (media.startsWith('http')) {
-// 					return { type: 'image', url: media };
-// 				} else if (media.includes('/') && !media.includes('.')) {
-// 					return { type: 'image', url: getImageUrl(media, mediaOptions) };
-// 				} else {
-// 					const publicId = media.replace(/\.[^/.]+$/, '');
-// 					return { type: 'image', url: getImageUrl(`products/gallery/${publicId}`, mediaOptions) };
-// 				}
-// 			}
-// 			if (typeof media === 'object' && media.url) {
-// 				if (media.type === 'video') {
-// 					return {
-// 						type: 'video',
-// 						url: getVideoUrl(media.public_id, mediaOptions),
-// 						width: mediaOptions.width,
-// 						height: mediaOptions.height,
-// 						poster: media.thumbnailUrl
-// 							? getImageUrl(media.thumbnailUrl, mediaOptions)
-// 							: getImageUrl(media.public_id, mediaOptions),
-// 					};
-// 				}
-// 				return {
-// 					type: 'image',
-// 					url: getImageUrl(media.public_id, mediaOptions),
-// 				};
-// 			}
-// 			return { type: 'image', url: media };
-// 		});
-// 	}
-
-// 	return productObj;
-// };
-
-
-// In your baseApi.js file
-// export const processProductsWithImages = (products) => {
-// 	if (!Array.isArray(products)) return [];
-// 	return products.map((product) => ({
-// 		...product,
-
-// 		imageUrl:
-// 			product.imageUrl ||
-// 			getCloudinaryUrl(product.thumbnailImage, {
-// 				transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-// 			}),
-// 		galleryUrls:
-// 			product.galleryUrls ||
-// 			product.galleryImages?.map((publicId) =>
-// 				getCloudinaryUrl(publicId, {
-// 					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-// 				})
-// 			) ||
-// 			[],
-// 		originalThumbnail: product.thumbnailImage,
-// 		originalGallery: product.galleryImages,
-// 	}));
-// };
-
 export const processProductsWithImages = (products) => {
 	if (!Array.isArray(products)) return [];
 
@@ -282,27 +184,6 @@ export const processProductsWithImages = (products) => {
 		};
 	});
 };
-
-
-// export const processVendorsWithImages = (vendors) => {
-// 	if (!Array.isArray(vendors)) return [];
-// 	return vendors.map((vendor) => ({
-// 		...vendor,
-// 		profileImageUrl: getCloudinaryUrl(vendor.images?.profileImage, {
-// 			transforms: 'w_300,h_300,c_fill,q_auto,f_auto',
-// 		}),
-// 		coverImageUrl: getCloudinaryUrl(vendor.images?.coverImage, {
-// 			transforms: 'w_800,h_400,c_fill,q_auto,f_auto',
-// 		}),
-// 		portfolioUrls:
-// 			vendor.images?.portfolio?.map((img) =>
-// 				getCloudinaryUrl(img, {
-// 					transforms: 'w_400,h_300,c_fill,q_auto,f_auto',
-// 				})
-// 			) || [],
-// 		originalImages: vendor.images,
-// 	}));
-// };
 
 export const processVendorsWithImages = (vendors) => {
 	if (!Array.isArray(vendors)) return [];
