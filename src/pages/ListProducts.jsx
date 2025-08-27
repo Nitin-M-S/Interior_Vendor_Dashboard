@@ -1,4 +1,3 @@
-// src/pages/ListProducts.jsx
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,12 +32,10 @@ import {
 import { ProductViewModal } from "@/components/ProductViewModal";
 import { ProductEditModal } from "@/components/ProductEditModal";
 
-// Main ListProducts Component
 const ListProducts = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useSelector((state) => state.auth);
 
-  // Authentication stability check
   const [authStable, setAuthStable] = useState(false);
 
   useEffect(() => {
@@ -46,7 +43,6 @@ const ListProducts = () => {
     return () => clearTimeout(timer);
   }, [isAuthenticated]);
 
-  // RTK Query hooks
   const {
     data: productsData,
     isLoading: loading,
@@ -77,7 +73,6 @@ const ListProducts = () => {
   const [bulkUpdateProducts] = useBulkUpdateProductsMutation();
   const [updateProduct] = useUpdateProductMutation();
 
-  // Enhanced products processing
   const products = useMemo(() => {
     if (!isSuccess || !productsData?.data?.products) {
       return [];
@@ -86,7 +81,6 @@ const ListProducts = () => {
       (category) => category.categoryType === "platform"
     );
 
-    // Extract platform category titles
     const platformCategoryTitles = platformCategories.map(
       (category) => category.title
     );
