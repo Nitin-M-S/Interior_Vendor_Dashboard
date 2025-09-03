@@ -169,9 +169,9 @@ const ListProducts = () => {
     avgRating:
       products.length > 0
         ? (
-            products.reduce((sum, p) => sum + (p.rating || 0), 0) /
-            products.length
-          ).toFixed(1)
+          products.reduce((sum, p) => sum + (p.rating || 0), 0) /
+          products.length
+        ).toFixed(1)
         : 0,
   };
 
@@ -263,9 +263,8 @@ const ListProducts = () => {
       }).unwrap();
       addNotification({
         type: "success",
-        message: `Product ${
-          newStatus === "active" ? "activated" : "deactivated"
-        } successfully`,
+        message: `Product ${newStatus === "active" ? "activated" : "deactivated"
+          } successfully`,
         duration: 3000,
       });
     } catch (error) {
@@ -415,11 +414,10 @@ const ListProducts = () => {
       {/* Notification */}
       {notification && (
         <div
-          className={`p-4 rounded-md ${
-            notification.type === "success"
+          className={`p-4 rounded-md ${notification.type === "success"
               ? "bg-green-50 text-green-800 border border-green-200"
               : "bg-red-50 text-red-800 border border-red-200"
-          }`}
+            }`}
         >
           <p className="text-sm font-medium">{notification.message}</p>
         </div>
@@ -626,11 +624,11 @@ const ListProducts = () => {
                             className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
                           /> */}
                           <div className="flex-1">
-                           <h3 className="font-semibold text-gray-900 mb-1">
-  {product.name
-    ? product.name.charAt(0).toUpperCase() + product.name.slice(1)
-    : "Untitled Product"}
-</h3>
+                            <h3 className="font-semibold text-gray-900 mb-1">
+                              {product.name
+                                ? product.name.charAt(0).toUpperCase() + product.name.slice(1)
+                                : "Untitled Product"}
+                            </h3>
                             <p className="text-sm text-gray-500 mb-1">
                               {product.category || "No category"}
                             </p>
@@ -745,7 +743,7 @@ const ListProducts = () => {
                             className="text-xs"
                           >
                             <Edit className="w-3 h-3 mr-1" />
-                            Edit 
+                            Edit
                           </Button>
                         </div>
 

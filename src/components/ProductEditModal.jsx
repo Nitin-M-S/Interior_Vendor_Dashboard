@@ -36,7 +36,7 @@ export const ProductEditModal = ({ product, onClose, onSave, categories }) => {
     features: product?.features || [''],
     tags: product?.tags || [],
     customizablePackages: product?.customizablePackages || false,
-    thumbnail: product?.image || '',
+    thumbnail: product?.thumbnailImage || '',
     gallery: product?.gallery || [],
     videos: product?.videos || [],
   });
@@ -284,7 +284,7 @@ export const ProductEditModal = ({ product, onClose, onSave, categories }) => {
                     />
                     <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                       <Button 
-                        variant="destructive" 
+                        variant="destructive"
                         size="sm"
                         onClick={() => removeMediaItem('thumbnail')}
                       >
